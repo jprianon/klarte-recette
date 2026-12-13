@@ -29,6 +29,10 @@ import {
   type RecipeView,
 } from "@/features/recipes/service";
 import { RecipeForm } from "./recipe-form";
+import { RecipeVisualCard } from "./recipe-visual-card";
+
+type DetailMode = "carte" | "detail";
+const MODE_KEY = "klarte:recipe-mode";
 
 /**
  * Écran « Recette détaillée » — plein écran, image en héro, carte arrondie,
@@ -65,6 +69,25 @@ export function RecipeDetail({
   const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<DetailMode>("carte");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(MODE_KEY);
+      if (saved === "carte" || saved === "detail") setMode(saved);
+    } catch {
+      /* stockage indisponible : on garde la carte */
+    }
+  }, []);
+
+  function changeMode(next: DetailMode) {
+    setMode(next);
+    try {
+      localStorage.setItem(MODE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -214,7 +237,11 @@ export function RecipeDetail({
               aria-label={hasImage ? "Remplacer la photo" : "Ajouter une photo"}
               className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-2.5 text-[13px] font-semibold text-foreground shadow-sm backdrop-blur active:scale-95 disabled:opacity-60"
             >
-              {uploading ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Camera className="size-4" />
+              )}
               {hasImage ? "Remplacer" : "Photo"}
             </button>
             <input
@@ -257,148 +284,192 @@ export function RecipeDetail({
             )}
           </div>
 
-          {/* Pills temps + difficulté */}
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            {times.length > 0
-              ? times.map((t) => (
-                  <Pill key={t.label} icon={<Clock className="size-4" />}>
-                    {t.label} {t.value} min
-                  </Pill>
-                ))
-              : view.totalMinutes != null && (
-                  <Pill icon={<Clock className="size-4" />}>{view.totalMinutes} min</Pill>
+          {/* Carte visuelle / détail */}
+          <div
+            role="tablist"
+            aria-label="Affichage de la recette"
+            className="mt-4 inline-flex rounded-full bg-secondary p-1 text-[13.5px] font-semibold"
+          >
+            {(["carte", "detail"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => changeMode(m)}
+                className={cn(
+                  "min-h-[40px] rounded-full px-4 transition-colors",
+                  mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                 )}
-            {view.difficulty && (
-              <Pill icon={<Zap className="size-4" />}>
-                <span className="capitalize">{view.difficulty}</span>
-              </Pill>
-            )}
+              >
+                {m === "carte" ? "Carte" : "Détail"}
+              </button>
+            ))}
           </div>
 
-          {/* Ingrédients */}
-          <div className="mt-7 flex items-center justify-between gap-3 border-t border-border pt-6">
-            <h2 className="font-display text-[20px] font-semibold tracking-tight">Ingrédients</h2>
-            <div className="flex items-center gap-2">
-              {view.ingredients.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAddToShopping(
-                      view.ingredients.map((ing) =>
-                        [scaleQty(ing.qty, factor), ing.unit, ing.item].filter(Boolean).join(" "),
-                      ),
-                    )
-                  }
-                  aria-label="Ajouter aux courses"
-                  className="grid size-9 place-items-center rounded-full bg-secondary text-foreground/70 hover:text-foreground"
-                >
-                  <ShoppingCart className="size-[18px]" />
-                </button>
-              )}
-              {base != null && (
-                <div className="flex items-center gap-2 rounded-full bg-secondary px-2 py-1.5">
-                <button
-                  type="button"
-                  onClick={() => setServings((s) => Math.max(1, s - 1))}
-                  aria-label="Moins de portions"
-                  className="grid size-7 place-items-center rounded-full text-foreground/70 hover:bg-background"
-                >
-                  <Minus className="size-4" />
-                </button>
-                <span className="inline-flex items-center gap-1 text-[14px] font-semibold tabular-nums">
-                  <Users className="size-4 text-muted-foreground" />
-                  {servings}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setServings((s) => s + 1)}
-                  aria-label="Plus de portions"
-                  className="grid size-7 place-items-center rounded-full text-foreground/70 hover:bg-background"
-                >
-                  <Plus className="size-4" />
-                </button>
-                </div>
-              )}
+          {mode === "carte" ? (
+            <div className="mt-5">
+              <RecipeVisualCard view={view} />
             </div>
-          </div>
-
-          {view.ingredients.length === 0 ? (
-            <p className="mt-3 text-[14px] text-muted-foreground/70">Aucun ingrédient.</p>
           ) : (
-            <ul className="mt-3 flex flex-col">
-              {view.ingredients.map((ing, i) => {
-                const isChecked = checked.has(i);
-                const qty = scaleQty(ing.qty, factor);
-                return (
-                  <li key={i}>
+            <>
+              {/* Pills temps + difficulté */}
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {times.length > 0
+                  ? times.map((t) => (
+                      <Pill key={t.label} icon={<Clock className="size-4" />}>
+                        {t.label} {t.value} min
+                      </Pill>
+                    ))
+                  : view.totalMinutes != null && (
+                      <Pill icon={<Clock className="size-4" />}>{view.totalMinutes} min</Pill>
+                    )}
+                {view.difficulty && (
+                  <Pill icon={<Zap className="size-4" />}>
+                    <span className="capitalize">{view.difficulty}</span>
+                  </Pill>
+                )}
+              </div>
+
+              {/* Ingrédients */}
+              <div className="mt-7 flex items-center justify-between gap-3 border-t border-border pt-6">
+                <h2 className="font-display text-[20px] font-semibold tracking-tight">
+                  Ingrédients
+                </h2>
+                <div className="flex items-center gap-2">
+                  {view.ingredients.length > 0 && (
                     <button
                       type="button"
                       onClick={() =>
-                        setChecked((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(i)) next.delete(i);
-                          else next.add(i);
-                          return next;
-                        })
+                        onAddToShopping(
+                          view.ingredients.map((ing) =>
+                            [scaleQty(ing.qty, factor), ing.unit, ing.item]
+                              .filter(Boolean)
+                              .join(" "),
+                          ),
+                        )
                       }
-                      className="flex w-full items-center gap-3 py-2.5 text-left"
+                      aria-label="Ajouter aux courses"
+                      className="grid size-9 place-items-center rounded-full bg-secondary text-foreground/70 hover:text-foreground"
                     >
-                      <span
-                        className={cn(
-                          "grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                          isChecked ? "border-primary bg-primary text-primary-foreground" : "border-border",
-                        )}
-                      >
-                        {isChecked && <Check className="size-3.5" strokeWidth={3} />}
-                      </span>
-                      <span className={cn("text-[15px]", isChecked && "text-muted-foreground line-through")}>
-                        {(qty || ing.unit) && (
-                          <span className="font-semibold">
-                            {[qty, ing.unit].filter(Boolean).join(" ")}{" "}
-                          </span>
-                        )}
-                        {ing.item}
-                      </span>
+                      <ShoppingCart className="size-[18px]" />
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {/* Instructions */}
-          <h2 className="mt-7 border-t border-border pt-6 font-display text-[20px] font-semibold tracking-tight">
-            Instructions
-          </h2>
-          {view.steps.length === 0 ? (
-            <p className="mt-3 text-[14px] text-muted-foreground/70">Aucune étape.</p>
-          ) : (
-            <ol className="mt-3 flex flex-col gap-4">
-              {view.steps.map((step, i) => (
-                <li key={i} className="flex gap-3.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground">
-                    {i + 1}
-                  </span>
-                  <span className="pt-1 text-[15px] leading-relaxed text-foreground/80">{step}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {/* Nutrition */}
-          {hasNutrition && (
-            <div className="mt-7 rounded-2xl border border-border bg-secondary/50 p-4">
-              <p className="mb-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                <Flame className="size-3.5" />
-                Nutrition (recette entière)
-              </p>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <Macro label="Énergie" value={view.kcal} unit="kcal" />
-                <Macro label="Glucides" value={view.carbsG} unit="g" />
-                <Macro label="Protéines" value={view.proteinG} unit="g" />
-                <Macro label="Lipides" value={view.fatG} unit="g" />
+                  )}
+                  {base != null && (
+                    <div className="flex items-center gap-2 rounded-full bg-secondary px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setServings((s) => Math.max(1, s - 1))}
+                        aria-label="Moins de portions"
+                        className="grid size-7 place-items-center rounded-full text-foreground/70 hover:bg-background"
+                      >
+                        <Minus className="size-4" />
+                      </button>
+                      <span className="inline-flex items-center gap-1 text-[14px] font-semibold tabular-nums">
+                        <Users className="size-4 text-muted-foreground" />
+                        {servings}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setServings((s) => s + 1)}
+                        aria-label="Plus de portions"
+                        className="grid size-7 place-items-center rounded-full text-foreground/70 hover:bg-background"
+                      >
+                        <Plus className="size-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+
+              {view.ingredients.length === 0 ? (
+                <p className="mt-3 text-[14px] text-muted-foreground/70">Aucun ingrédient.</p>
+              ) : (
+                <ul className="mt-3 flex flex-col">
+                  {view.ingredients.map((ing, i) => {
+                    const isChecked = checked.has(i);
+                    const qty = scaleQty(ing.qty, factor);
+                    return (
+                      <li key={i}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChecked((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(i)) next.delete(i);
+                              else next.add(i);
+                              return next;
+                            })
+                          }
+                          className="flex w-full items-center gap-3 py-2.5 text-left"
+                        >
+                          <span
+                            className={cn(
+                              "grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                              isChecked
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border",
+                            )}
+                          >
+                            {isChecked && <Check className="size-3.5" strokeWidth={3} />}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-[15px]",
+                              isChecked && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {(qty || ing.unit) && (
+                              <span className="font-semibold">
+                                {[qty, ing.unit].filter(Boolean).join(" ")}{" "}
+                              </span>
+                            )}
+                            {ing.item}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {/* Instructions */}
+              <h2 className="mt-7 border-t border-border pt-6 font-display text-[20px] font-semibold tracking-tight">
+                Instructions
+              </h2>
+              {view.steps.length === 0 ? (
+                <p className="mt-3 text-[14px] text-muted-foreground/70">Aucune étape.</p>
+              ) : (
+                <ol className="mt-3 flex flex-col gap-4">
+                  {view.steps.map((step, i) => (
+                    <li key={i} className="flex gap-3.5">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground">
+                        {i + 1}
+                      </span>
+                      <span className="pt-1 text-[15px] leading-relaxed text-foreground/80">
+                        {step}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              {/* Nutrition */}
+              {hasNutrition && (
+                <div className="mt-7 rounded-2xl border border-border bg-secondary/50 p-4">
+                  <p className="mb-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <Flame className="size-3.5" />
+                    Nutrition (recette entière)
+                  </p>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <Macro label="Énergie" value={view.kcal} unit="kcal" />
+                    <Macro label="Glucides" value={view.carbsG} unit="g" />
+                    <Macro label="Protéines" value={view.proteinG} unit="g" />
+                    <Macro label="Lipides" value={view.fatG} unit="g" />
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* Tags */}
@@ -455,10 +526,9 @@ function scaleQty(qty: string | null, factor: number): string | null {
   if (!m) return qty;
   const n = parseFloat(m[1]!.replace(",", ".")) * factor;
   const rounded = Math.round(n * 100) / 100;
-  const num = (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, "")).replace(
-    ".",
-    ",",
-  );
+  const num = (
+    Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, "")
+  ).replace(".", ",");
   return `${num}${m[2]}`;
 }
 
