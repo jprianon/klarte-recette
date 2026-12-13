@@ -111,7 +111,10 @@ Règles :
 - servings : entier si présent (« pour 4 »), sinon null.
 - difficulty : "facile", "moyen" ou "difficile" selon le nombre d'étapes/techniques.
 - ingredients : pour CHAQUE ingrédient, qty = le NOMBRE seul (ex. "80", "1", "0.5"), unit = l'unité seule (ex. "g", "ml", "c.à.s", "sachet"), item = l'ingrédient seul. Exemple : "80 g de farine" → {"qty":"80","unit":"g","item":"farine"} ; "2 oeufs" → {"qty":"2","unit":null,"item":"oeufs"}. Si aucun nombre n'est indiqué, qty ET unit valent null. Ne mets JAMAIS une unité ou un mot dans qty : uniquement un nombre ou null.
-- steps : étapes courtes à l'impératif, une action par étape, dans l'ordre.
+- steps : étapes courtes à l'impératif, une action par étape, dans l'ordre. Ces étapes sont affichées en pictogrammes, donc :
+  - Recette sur PLUSIEURS jours (pâte qui repose une nuit ou plus, marinade de la veille, levée au frigo…) : préfixe CHAQUE étape par son jour, exactement « Jour 1 : », « Jour 2 : »… Recette faite le jour même : aucun préfixe.
+  - Garde les réglages chiffrés dans l'étape quand la note les donne : durée (« 10 min », « 24 h »), température (« 200 °C »), vitesse et programme du robot (« programme Pâte », « vitesse 4 », « sans chauffe »).
+  - Nomme le matériel avec ces mots quand il sert : « four », « frigo », « moule », « poêle », « casserole », et pour le robot « Companion » avec son accessoire (« lame pétrin », « ultrablade », « batteur », « mélangeur », « panier vapeur »). N'ajoute pas de matériel ni de réglage absent de la note.
 - tags : 2 à 5 mots-clés (catégorie, type de cuisine, occasion…).
 - kcal, carbsG, proteinG, fatG : ESTIME les macros de la recette entière (nombres entiers) à partir des ingrédients. Mets null seulement si vraiment impossible à estimer.
 Réponds UNIQUEMENT via le format structuré imposé.`;
