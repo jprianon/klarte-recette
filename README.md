@@ -7,6 +7,8 @@ Nos recettes, la semaine et les courses. PWA partagée à deux, sur `vie.klarte.
 - **Cuisiner** : une étape à la fois, avec ses quantités et ses minuteurs.
 - **Semaine** : repas du midi et du soir, puis liste de courses en un appui.
 - **Courses** : par rayon, les mêmes articles s'additionnent, les coches marchent sans réseau.
+- **Rappels** : notifications selon ce qui est déjà choisi (lundi, mardi, jeudi à 20 h, vendredi à 16 h 30), fin de minuteur, recette partagée prête. Chaque téléphone a ses réglages.
+- **Idées** : trois plats par repas, tirés du carnet puis de plats simples.
 - **Ajouter** : lien, photo, texte ou dictée, mis en fiche par Claude (Ollama en secours). Partage direct depuis l'iPhone : [docs/raccourci-ios.md](docs/raccourci-ios.md).
 
 ## Technique
@@ -18,6 +20,8 @@ Next.js 15 (App Router), React 19, Tailwind, Postgres 16. Aucune migration à la
 | `src/features/recipes/quantities.ts` | quantités, fusion et rayons des courses, durées, ingrédients par étape |
 | `src/features/recipes/kitchen.ts` | matériel reconnu dans une étape, profil du four |
 | `src/features/recipes/ai-provider.ts` | Claude, puis Ollama |
+| `src/features/reminders/` | rappels (jours, heures, textes) et idées de repas |
+| `src/lib/notifications.ts`, `web-push.ts` | horloge et envoi des notifications, sans service tiers ni clé à configurer |
 | `src/features/recipes/components/dish-art.tsx` | plats dessinés : ajouter un type = une règle et un dessin |
 | `src/features/recipes/components/ingredient-art.tsx` | ingrédients dessinés |
 | `src/features/recipes/components/recipes-app.tsx` | assemblage des écrans |

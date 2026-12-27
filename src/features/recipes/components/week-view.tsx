@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
-import { ingredientLine, neverBought, scaleQty } from "@/features/recipes/quantities";
+import { ingredientLine, neverBought, parseIngredientLine, scaleQty } from "@/features/recipes/quantities";
 import {
   addPlan,
   deletePlan,
@@ -14,7 +14,9 @@ import {
   type RecipeView,
   type Slot,
 } from "@/features/recipes/service";
-import { Page, recipeFacts, Segments, Sheet, Stepper, Visual } from "./common";
+import { starter } from "@/features/reminders/ideas";
+import { COOKING_DAYS } from "@/features/reminders/reminders";
+import { Page, recipeFacts, Segments, Sheet, Stepper, Visual, type Look } from "./common";
 import { matches } from "./recipe-list";
 import { addDays, dayName, startOfWeek, weekRange, ymd } from "./week-dates";
 
@@ -27,6 +29,8 @@ export function WeekView({
   onWeek,
   onOpen,
   onAddToShopping,
+  onIdeas,
+  onReminders,
 }: {
   recipes: RecipeView[];
   /** Décalage en semaines par rapport à la semaine en cours. */
@@ -34,10 +38,13 @@ export function WeekView({
   onWeek: (n: number) => void;
   onOpen: (id: string) => void;
   onAddToShopping: (labels: string[]) => Promise<boolean>;
+  onIdeas: (day: string) => void;
+  onReminders: () => void;
 }) {
   const today = ymd(new Date());
   const start = useMemo(() => addDays(startOfWeek(new Date()), week * 7), [week]);
   const [meals, setMeals] = useState<PlanMeal[] | null>(null);
+  const [skips, setSkips] = useState<{ date: string; slot: Slot }[]>([]);
   const [picking, setPicking] = useState<{ date: string; slot: Slot; free: boolean } | null>(null);
   const [listing, setListing] = useState(false);
   const [showPast, setShowPast] = useState(false);
@@ -45,7 +52,9 @@ export function WeekView({
   const load = useCallback(
     async (quiet = false) => {
       try {
-        setMeals(await fetchPlan(ymd(start), ymd(addDays(start, 6))));
+        const plan = await fetchPlan(ymd(start), ymd(addDays(start, 6)));
+        setMeals(plan.meals);
+        setSkips(plan.skips);
       } catch {
         if (!quiet) toast.error("La semaine n'a pas pu être chargée.");
         setMeals((m) => m ?? []);
@@ -72,7 +81,7 @@ export function WeekView({
   async function add(recipeId: string) {
     if (!picking) return;
     try {
-      await addPlan(picking.date, recipeId, picking.slot);
+      await addPlan(picking.date, { recipeId }, picking.slot);
       setPicking(null);
       await load();
     } catch {
@@ -87,7 +96,7 @@ export function WeekView({
       toast("Repas retiré.", {
         action: {
           label: "Annuler",
-          onClick: () => void addPlan(meal.date, meal.recipeId, meal.slot ?? "midi").then(() => load()),
+          onClick: () => void addPlan(meal.date, meal.recipeId ? { recipeId: meal.recipeId } : { label: meal.title }, meal.slot ?? "midi").then(() => load()),
         },
       });
     } catch {
@@ -98,15 +107,18 @@ export function WeekView({
 
   return (
     <Page>
-      <div className="flex items-center gap-2 px-1">
-        <div className="flex-1">
-          <h1 className="titre">Semaine</h1>
-          <p className="text-[15px] leading-5 text-gris">{weekRange(start)}</p>
-        </div>
-        <button type="button" onClick={() => onWeek(week - 1)} aria-label="Semaine précédente" className="carre">
+      <div className="flex items-center justify-between px-1">
+        <h1 className="titre">Semaine</h1>
+        <button type="button" onClick={onReminders} aria-label="Rappels" className="carre">
+          <Bell className="size-[22px]" strokeWidth={2.25} />
+        </button>
+      </div>
+      <div className="flex items-center rounded-2xl bg-white">
+        <button type="button" onClick={() => onWeek(week - 1)} aria-label="Semaine précédente" className="grid size-12 flex-none place-items-center">
           <ChevronLeft className="size-6" strokeWidth={2.5} />
         </button>
-        <button type="button" onClick={() => onWeek(week + 1)} aria-label="Semaine suivante" className="carre">
+        <p className="flex-1 text-center text-[15px] font-bold leading-5">{weekRange(start)}</p>
+        <button type="button" onClick={() => onWeek(week + 1)} aria-label="Semaine suivante" className="grid size-12 flex-none place-items-center">
           <ChevronRight className="size-6" strokeWidth={2.5} />
         </button>
       </div>
@@ -156,7 +168,7 @@ export function WeekView({
                   <div key={meal.id} className="flex items-center">
                     <button
                       type="button"
-                      onClick={() => onOpen(meal.recipeId)}
+                      onClick={() => (meal.recipeId ? onOpen(meal.recipeId) : onIdeas(date))}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <Visual
@@ -201,6 +213,18 @@ export function WeekView({
                 ),
               )
             )}
+            {meals !== null &&
+              date >= today &&
+              COOKING_DAYS.includes(d.getDay()) &&
+              empty.some((slot) => !skips.some((s) => s.date === date && s.slot === slot)) && (
+                <button
+                  type="button"
+                  onClick={() => onIdeas(date)}
+                  className="mt-1 min-h-12 rounded-[16px] bg-fond text-[15px] font-bold text-piste-texte"
+                >
+                  Des idées pour {d.toLocaleDateString("fr-FR", { weekday: "long" })}
+                </button>
+              )}
           </section>
         );
       })}
@@ -316,22 +340,33 @@ function ListSheet({
   onClose: () => void;
   onAdd: (labels: string[]) => Promise<void>;
 }) {
-  const plan = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const x of meals) if (byId.has(x.recipeId)) m.set(x.recipeId, (m.get(x.recipeId) ?? 0) + 1);
+  // Une recette, ou un plat simple proposé par l'appli. Un plat écrit à la main n'a pas d'ingrédients.
+  const dishes = useMemo(() => {
+    const m = new Map<string, { title: string; planned: number; look: Look; lines: (n: number) => string[] }>();
+    for (const x of meals) {
+      const r = x.recipeId ? byId.get(x.recipeId) : undefined;
+      const s = r ? undefined : starter(x.title);
+      const key = r?.id ?? x.title;
+      const cur = m.get(key);
+      if (cur) cur.planned += 1;
+      else if (r || s) {
+        m.set(key, {
+          title: r?.title ?? x.title,
+          planned: 1,
+          look: r ?? { id: null, title: x.title, categoryName: null, tags: [], hasImage: false },
+          lines: (n) =>
+            (r ? r.ingredients : s!.ingredients.map(parseIngredientLine))
+              .filter((i) => !neverBought(i.item))
+              .map((i) => ingredientLine({ ...i, qty: scaleQty(i.qty, n) })),
+        });
+      }
+    }
     return [...m.entries()];
   }, [meals, byId]);
-  const [times, setTimes] = useState<Record<string, number>>(() => Object.fromEntries(plan.map(([id]) => [id, 1])));
+  const [times, setTimes] = useState<Record<string, number>>(() => Object.fromEntries(dishes.map(([id]) => [id, 1])));
   const [busy, setBusy] = useState(false);
 
-  const labels = plan.flatMap(([id]) =>
-    times[id]
-      ? byId
-          .get(id)!
-          .ingredients.filter((i) => !neverBought(i.item))
-          .map((i) => ingredientLine({ ...i, qty: scaleQty(i.qty, times[id]!) }))
-      : [],
-  );
+  const labels = dishes.flatMap(([id, d]) => (times[id] ? d.lines(times[id]!) : []));
 
   return (
     <Sheet
@@ -353,14 +388,13 @@ function ListSheet({
     >
       <p className="px-1 pb-3 text-gris">Combien de fois tu cuisines chaque plat ?</p>
       <ul className="flex flex-col gap-2">
-        {plan.map(([id, planned]) => {
-          const r = byId.get(id)!;
+        {dishes.map(([id, { title, planned, look }]) => {
           const n = times[id] ?? 0;
           return (
             <li key={id} className="flex items-center gap-3 rounded-[20px] bg-white p-2">
-              <Visual recipe={r} width={160} className="size-14 flex-none rounded-[14px]" />
+              <Visual recipe={look} width={160} className="size-14 flex-none rounded-[14px]" />
               <span className={cn("min-w-0 flex-1", n === 0 && "opacity-50")}>
-                <span className="line-clamp-2 font-bold leading-5">{r.title}</span>
+                <span className="line-clamp-2 font-bold leading-5">{title}</span>
                 <span className="text-[13px] leading-[17px] text-gris">
                   {n === 0 ? "pas de courses" : `${n} fois`}
                   {planned > 1 && `, prévu ${planned} fois`}
@@ -369,8 +403,8 @@ function ListSheet({
               <Stepper
                 value={n}
                 onChange={(v) => setTimes((t) => ({ ...t, [id]: v }))}
-                less={`Cuisiner ${r.title} une fois de moins`}
-                more={`Cuisiner ${r.title} une fois de plus`}
+                less={`Cuisiner ${title} une fois de moins`}
+                more={`Cuisiner ${title} une fois de plus`}
               />
             </li>
           );

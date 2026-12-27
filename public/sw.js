@@ -3,7 +3,7 @@
  * cache-first pour les assets statiques, et dernière copie connue des recettes, de
  * la semaine et des courses quand il n'y a pas de réseau (au magasin, en cuisine).
  */
-const CACHE = "klarte-recette-v3";
+const CACHE = "klarte-recette-v4";
 const APP_SHELL = ["/recettes", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -20,6 +20,40 @@ self.addEventListener("activate", (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
+});
+
+/* Notification envoyée par le serveur : toujours affichée, iOS coupe sinon l'abonnement. */
+self.addEventListener("push", (event) => {
+  let m = {};
+  try {
+    m = event.data.json();
+  } catch {
+    /* message illisible : on affiche quand même quelque chose */
+  }
+  event.waitUntil(
+    self.registration.showNotification(m.title || "Klarte Recette", {
+      body: m.body || "",
+      tag: m.tag,
+      renotify: Boolean(m.tag),
+      icon: "/icons/icon-192.png",
+      data: { url: m.url || "/recettes" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/recettes", self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = wins.find((c) => new URL(c.url).pathname === "/recettes");
+      if (!open) return self.clients.openWindow(url.href);
+      await open.focus();
+      open.postMessage({ type: "ouvrir", url: url.href });
+    })(),
+  );
 });
 
 self.addEventListener("fetch", (event) => {

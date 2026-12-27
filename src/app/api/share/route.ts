@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { dbCreateRecipe, dbSetImage, hasDb } from "@/lib/db";
+import { notifyAll } from "@/lib/notifications";
 import { fetchFirstImage, importRecipeFromUrl } from "@/features/recipes/url-import";
 
 /**
@@ -107,6 +108,12 @@ export async function POST(request: Request) {
     // L'import continue en tâche de fond (serveur Node persistant).
     void job.then((o) => {
       if (!o.ok) console.error("[api/share] import en arrière-plan échoué :", url, o.message);
+      return notifyAll(
+        "import",
+        o.ok
+          ? { title: "Ta recette est prête", body: o.title, url: `/recettes?recipe=${o.id}` }
+          : { title: "Recette non lue", body: o.message, url: "/recettes?ecran=ajouter" },
+      ).catch(() => undefined);
     });
     return NextResponse.json(
       {

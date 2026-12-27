@@ -22,12 +22,16 @@ import { AddPage } from "./add-page";
 import { Page } from "./common";
 import { CookPage } from "./cook-page";
 import { EditPage } from "./recipe-form";
+import { IdeasPage } from "./ideas-page";
 import { RecipeList } from "./recipe-list";
 import { RecipePage } from "./recipe-page";
+import { RemindersPage } from "./reminders-page";
 import { ShoppingPage } from "./shopping-page";
+import { cancelPushTimer, pushTimer, usePush } from "./use-push";
 import { useImport } from "./use-import";
 import { useRoute, type Tab } from "./use-route";
-import { clock, useTimers } from "./use-timers";
+import { clock, useTimers, type Timers } from "./use-timers";
+import { addDays, ymd } from "./week-dates";
 import { WeekView } from "./week-view";
 
 const TABS: { id: Tab; name: string; icon: typeof Soup }[] = [
@@ -45,7 +49,28 @@ export function RecipesApp() {
   const [servings, setServings] = useState<Record<string, number>>({});
   const [steps, setSteps] = useState<Record<string, number>>({});
   const [images, setImages] = useState<Record<string, number>>({});
-  const timers = useTimers();
+  const push = usePush();
+  const local = useTimers((key) => push.endpoint && cancelPushTimer(push.endpoint, key));
+  // Chaque minuteur est doublé côté serveur, pour sonner même téléphone verrouillé.
+  const timers: Timers = {
+    ...local,
+    start: (t, seconds) => {
+      local.start(t, seconds);
+      const r = recipes.find((x) => x.id === t.recipeId);
+      if (push.endpoint) {
+        pushTimer(push.endpoint, {
+          key: t.key,
+          end: Date.now() + seconds * 1000,
+          body: `${r?.title ?? "Minuteur"}, étape ${t.step + 1}`,
+          url: `/recettes?recipe=${t.recipeId}&ecran=cuisine`,
+        });
+      }
+    },
+    stop: (key) => {
+      local.stop(key);
+      if (push.endpoint) cancelPushTimer(push.endpoint, key);
+    },
+  };
   const reading = useImport();
 
   const refresh = useCallback(async (quiet = false) => {
@@ -132,6 +157,21 @@ export function RecipesApp() {
         }}
       />
     );
+  } else if (route.screen === "rappels") {
+    screen = <RemindersPage push={push} onBack={back} />;
+  } else if (route.screen === "idees") {
+    const day = route.day ?? ymd(addDays(new Date(), 1));
+    screen = (
+      <IdeasPage
+        key={day}
+        day={day}
+        recipes={recipes}
+        loading={loading}
+        onBack={back}
+        onOpen={(id) => go({ tab: route.tab, recipe: id })}
+        onAddToShopping={shop}
+      />
+    );
   } else if (route.recipe) {
     if (!view) {
       screen = (
@@ -214,7 +254,7 @@ export function RecipesApp() {
             onAddToShopping={(labels) => void shop(labels)}
             onPlan={async (date, slot) => {
               try {
-                await addPlan(date, id, slot);
+                await addPlan(date, { recipeId: id }, slot);
                 toast("Ajouté à la semaine.");
               } catch {
                 toast.error("L'ajout à la semaine n'a pas marché.");
@@ -232,6 +272,8 @@ export function RecipesApp() {
           recipes={recipes}
           week={week}
           onWeek={setWeek}
+          onIdeas={(day) => go({ tab: "semaine", screen: "idees", day })}
+          onReminders={() => go({ tab: "semaine", screen: "rappels" })}
           onOpen={(id) => go({ tab: "semaine", recipe: id })}
           onAddToShopping={async (labels) => {
             const ok = await shop(labels);

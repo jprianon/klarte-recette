@@ -8,7 +8,7 @@ import { perServing } from "@/features/recipes/kitchen";
 import { recipeImageUrl, type RecipeView } from "@/features/recipes/service";
 import { DishArt, dishOf } from "./dish-art";
 
-type Look = Pick<RecipeView, "id" | "title" | "categoryName" | "tags" | "hasImage">;
+export type Look = Pick<RecipeView, "id" | "title" | "categoryName" | "tags" | "hasImage">;
 
 /** Photo de la recette si elle existe, sinon le plat dessiné. */
 export function Visual({
