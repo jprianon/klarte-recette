@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { dbAddPlan, dbListPlan, hasDb } from "@/lib/db";
+import { dbAddPlan, dbListPlan, dbListSkips, hasDb } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
   try {
-    return NextResponse.json({ meals: await dbListPlan(from, to) });
+    return NextResponse.json({ meals: await dbListPlan(from, to), skips: await dbListSkips(from, to) });
   } catch {
     return NextResponse.json({ meals: [], error: "db_error" }, { status: 500 });
   }
@@ -28,11 +28,12 @@ export async function POST(request: Request) {
   const date = typeof body?.date === "string" ? body.date : "";
   const recipeId = typeof body?.recipeId === "string" ? body.recipeId : "";
   const slot = SLOTS.includes(body?.slot) ? (body.slot as string) : null;
-  if (!DATE_RE.test(date) || !recipeId) {
+  const label = typeof body?.label === "string" ? body.label.trim().slice(0, 120) : "";
+  if (!DATE_RE.test(date) || (!recipeId && !label)) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
   try {
-    await dbAddPlan(date, recipeId, slot);
+    await dbAddPlan(date, recipeId ? { recipeId } : { label }, slot);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "db_error" }, { status: 500 });

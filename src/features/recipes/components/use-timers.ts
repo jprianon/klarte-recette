@@ -35,7 +35,10 @@ function beep() {
   navigator.vibrate?.([250, 120, 250, 120, 250]);
 }
 
-export function useTimers() {
+/** `onRing` : le minuteur vient de sonner ici, inutile que le serveur s'en charge. */
+export function useTimers(onRing?: (key: string) => void) {
+  const ring = useRef(onRing);
+  ring.current = onRing;
   const [timers, setTimers] = useState<Timer[]>([]);
   const [now, setNow] = useState(0);
   const loaded = useRef(false);
@@ -67,8 +70,11 @@ export function useTimers() {
       const n = Date.now();
       setNow(n);
       setTimers((list) => {
-        if (!list.some((t) => !t.rung && t.end <= n)) return list;
+        const over = list.filter((t) => !t.rung && t.end <= n);
+        if (over.length === 0) return list;
         beep();
+        // Écran allumé : on l'entend déjà. Sinon, la notification part du serveur.
+        if (document.visibilityState === "visible") over.forEach((t) => ring.current?.(t.key));
         return list.map((t) => (t.end <= n ? { ...t, rung: true } : t));
       });
     };

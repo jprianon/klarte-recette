@@ -1,4 +1,5 @@
 import type { Recipe, RecipeDraft, RecipeDifficulty, RecipeIngredient } from "@/types";
+import type { Slot } from "@/features/reminders/reminders";
 import { tidyIngredient } from "@/features/recipes/quantities";
 
 /**
@@ -233,22 +234,29 @@ export async function ocrRecipe(file: Blob): Promise<RecipeDraft> {
 export interface PlanMeal {
   id: string;
   date: string; // YYYY-MM-DD
-  recipeId: string;
+  /** null : plat simplement écrit, sans fiche. */
+  recipeId: string | null;
   title: string;
   hasImage: boolean;
   slot: Slot | null;
 }
 
-export type Slot = "matin" | "midi" | "soir" | "encas";
+export type { Slot };
 
-export async function fetchPlan(from: string, to: string): Promise<PlanMeal[]> {
+export interface Plan {
+  meals: PlanMeal[];
+  /** Repas où on a dit « je ne cuisine pas ». */
+  skips: { date: string; slot: Slot }[];
+}
+
+export async function fetchPlan(from: string, to: string): Promise<Plan> {
   const res = await fetch(`/api/plan?from=${from}&to=${to}`, { cache: "no-store" });
   if (!res.ok) throw new Error("plan_failed");
   const data = await res.json();
-  return ((data.meals ?? []) as Array<{
+  const meals = ((data.meals ?? []) as Array<{
     id: string;
     plan_date: string;
-    recipe_id: string;
+    recipe_id: string | null;
     title: string;
     has_image: boolean;
     slot: Slot | null;
@@ -260,13 +268,27 @@ export async function fetchPlan(from: string, to: string): Promise<PlanMeal[]> {
     hasImage: Boolean(m.has_image),
     slot: m.slot ?? null,
   }));
+  return { meals, skips: data.skips ?? [] };
 }
 
-export async function addPlan(date: string, recipeId: string, slot: Slot): Promise<void> {
+export async function setSkip(date: string, slot: Slot, skip: boolean): Promise<void> {
+  const res = await fetch("/api/plan/skip", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ date, slot, skip }),
+  });
+  if (!res.ok) throw new Error("skip_failed");
+}
+
+export async function addPlan(
+  date: string,
+  meal: { recipeId: string } | { label: string },
+  slot: Slot,
+): Promise<void> {
   const res = await fetch("/api/plan", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ date, recipeId, slot }),
+    body: JSON.stringify({ date, slot, ...meal }),
   });
   if (!res.ok) throw new Error("add_plan_failed");
 }

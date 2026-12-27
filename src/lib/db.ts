@@ -17,7 +17,7 @@ export function hasDb(): boolean {
   return Boolean(process.env.DATABASE_URL);
 }
 
-function getPool(): Pool {
+function openPool(): Pool {
   if (!pool) {
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
   }
@@ -26,7 +26,7 @@ function getPool(): Pool {
 
 /** Garantit l'existence de la table + des colonnes (idempotent). */
 async function ready(): Promise<Pool> {
-  const p = getPool();
+  const p = openPool();
   if (!schemaReady) {
     schemaReady = p
       .query(
@@ -85,7 +85,30 @@ async function ready(): Promise<Pool> {
            created_at timestamptz not null default now()
          );
          create index if not exists meal_plan_date_idx on meal_plan (plan_date);
-         alter table meal_plan add column if not exists slot text;`,
+         alter table meal_plan add column if not exists slot text;
+         alter table meal_plan add column if not exists label text;
+         create table if not exists meal_skips (
+           plan_date date not null,
+           slot      text not null,
+           primary key (plan_date, slot)
+         );
+         create table if not exists app_meta (key text primary key, value text not null);
+         create table if not exists push_subs (
+           endpoint   text primary key,
+           p256dh     text not null,
+           auth       text not null,
+           prefs      jsonb not null default '{}'::jsonb,
+           created_at timestamptz not null default now()
+         );
+         create table if not exists push_sent (key text primary key, at timestamptz not null default now());
+         create table if not exists push_timers (
+           endpoint text not null references push_subs(endpoint) on delete cascade,
+           key      text not null,
+           ends_at  timestamptz not null,
+           body     text not null,
+           url      text not null,
+           primary key (endpoint, key)
+         );`,
       )
       .then(() => undefined)
       .catch((e) => {
@@ -96,6 +119,9 @@ async function ready(): Promise<Pool> {
   await schemaReady;
   return p;
 }
+
+/** Base prête à l'emploi, pour les modules serveur qui ont leurs propres requêtes. */
+export { ready as getPool };
 
 /** Ligne recette + indicateur de présence d'une photo (sans charger l'image). */
 export type RecipeRow = Recipe & { has_image: boolean };
@@ -203,7 +229,7 @@ export async function dbClearShopping(onlyChecked: boolean): Promise<void> {
 export interface PlanMealRow {
   id: string;
   plan_date: string;
-  recipe_id: string;
+  recipe_id: string | null;
   title: string;
   has_image: boolean;
   slot: string | null;
@@ -212,10 +238,10 @@ export interface PlanMealRow {
 export async function dbListPlan(from: string, to: string): Promise<PlanMealRow[]> {
   const p = await ready();
   const { rows } = await p.query<PlanMealRow>(
-    `select mp.id, mp.plan_date::text as plan_date, mp.recipe_id, mp.slot, r.title,
+    `select mp.id, mp.plan_date::text as plan_date, mp.recipe_id, mp.slot, coalesce(r.title, mp.label) as title,
             (ri.recipe_id is not null) as has_image
        from meal_plan mp
-       join recipes r on r.id = mp.recipe_id
+       left join recipes r on r.id = mp.recipe_id
        left join recipe_images ri on ri.recipe_id = mp.recipe_id
       where mp.plan_date >= $1 and mp.plan_date <= $2
       order by mp.plan_date asc, mp.created_at asc`,
@@ -224,13 +250,39 @@ export async function dbListPlan(from: string, to: string): Promise<PlanMealRow[
   return rows;
 }
 
-export async function dbAddPlan(date: string, recipeId: string, slot: string | null): Promise<void> {
+/** Un repas = une recette, ou un plat simplement écrit (`label`). */
+export async function dbAddPlan(
+  date: string,
+  meal: { recipeId: string } | { label: string },
+  slot: string | null,
+): Promise<void> {
   const p = await ready();
-  await p.query("insert into meal_plan (plan_date, recipe_id, slot) values ($1, $2, $3)", [
+  await p.query("insert into meal_plan (plan_date, recipe_id, label, slot) values ($1, $2, $3, $4)", [
     date,
-    recipeId,
+    "recipeId" in meal ? meal.recipeId : null,
+    "label" in meal ? meal.label : null,
     slot,
   ]);
+  if (slot) await dbSetSkip(date, slot, false);
+}
+
+export async function dbSetSkip(date: string, slot: string, skip: boolean): Promise<void> {
+  const p = await ready();
+  await p.query(
+    skip
+      ? "insert into meal_skips (plan_date, slot) values ($1, $2) on conflict do nothing"
+      : "delete from meal_skips where plan_date = $1 and slot = $2",
+    [date, slot],
+  );
+}
+
+export async function dbListSkips(from: string, to: string): Promise<{ date: string; slot: string }[]> {
+  const p = await ready();
+  const { rows } = await p.query<{ date: string; slot: string }>(
+    "select plan_date::text as date, slot from meal_skips where plan_date between $1 and $2",
+    [from, to],
+  );
+  return rows;
 }
 
 export async function dbDeletePlan(id: string): Promise<void> {
