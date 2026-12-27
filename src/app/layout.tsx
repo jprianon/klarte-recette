@@ -1,26 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 
-import { ThemeProvider } from "@/components/providers/theme-provider";
 import { PWARegister } from "@/components/providers/pwa-register";
 import { WakeLock } from "@/components/providers/wake-lock";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
+const archivo = localFont({
+  src: "../fonts/archivo.woff2",
+  variable: "--font-archivo",
+  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Clarté — Livre de recettes",
-  description: "Ton carnet de recettes : note libre ou photo, l'IA la met en fiche.",
+  title: "Klarte Recette",
+  description: "Nos recettes, la semaine et les courses.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Clarté",
+    title: "Recettes",
   },
   icons: {
     icon: "/icons/icon.svg",
@@ -29,27 +30,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
-  ],
+  themeColor: "#F2F3F5",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans`}>
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-          {children}
-          <Toaster />
-          <PWARegister />
-          <WakeLock />
-        </ThemeProvider>
+    <html lang="fr" className={archivo.variable}>
+      <body>
+        {children}
+        <Toaster />
+        <PWARegister />
+        <WakeLock />
       </body>
     </html>
   );

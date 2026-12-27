@@ -1,28 +1,44 @@
-/**
- * Types métier (découplés des lignes Supabase brutes) — facilite un futur
- * portage React Native : la couche UI ne dépend jamais de la forme SQL.
- */
-import type {
-  Database,
-  RecipeDifficulty,
-  RecipeIngredient,
-  RecipeSource,
-} from "./database.types";
+/** Types métier du carnet de recettes. */
 
-export type { RecipeDifficulty, RecipeIngredient, RecipeSource };
+export type RecipeDifficulty = "facile" | "moyen" | "difficile";
 
-type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+/** Origine d'une recette : mise en forme par l'IA ou saisie à la main. */
+export type RecipeSource = "ai" | "manual";
 
-/** Une catégorie du carnet (Plats, Desserts…), éditable par l'utilisateur. */
-export type RecipeCategory = Row<"recipe_categories">;
+export interface RecipeIngredient {
+  qty: string | null;
+  unit: string | null;
+  item: string;
+}
 
-/** Une recette telle que stockée. */
-export type Recipe = Row<"recipes">;
+/** Une recette telle que stockée (table `recipes`, voir src/lib/db.ts). */
+export interface Recipe {
+  id: string;
+  title: string;
+  category_name: string | null;
+  servings: number | null;
+  time_minutes: number | null;
+  prep_minutes: number | null;
+  rest_minutes: number | null;
+  cook_minutes: number | null;
+  kcal: number | null;
+  carbs_g: number | null;
+  protein_g: number | null;
+  fat_g: number | null;
+  difficulty: RecipeDifficulty | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  tags: string[];
+  rating: number;
+  is_favorite: boolean;
+  raw_note: string | null;
+  source: RecipeSource;
+  image_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
 
-/**
- * Payload renvoyé par l'IA après reformatage d'une note (Lot 3).
- * Validé par un schéma zod côté serveur avant d'être proposé à l'utilisateur.
- */
+/** Fiche avant enregistrement. Les macros valent pour la recette ENTIÈRE. */
 export interface RecipeDraft {
   title: string;
   categoryName: string;
@@ -34,12 +50,8 @@ export interface RecipeDraft {
   ingredients: RecipeIngredient[];
   steps: string[];
   tags: string[];
-  /** Valeurs nutritionnelles estimées (par portion ou pour la recette). */
   kcal: number | null;
   carbsG: number | null;
   proteinG: number | null;
   fatG: number | null;
 }
-
-/** Domaines (onglets) du dashboard de pilotage de vie. */
-export type DashboardDomain = "today" | "recettes" | "trading" | "sport";

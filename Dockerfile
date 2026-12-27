@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Klarte Vie — Web (Next.js 15) · image de production en 3 étapes.
+# Klarte Recette (Next.js 15) · image de production en 3 étapes.
 # Build « standalone » : l'image finale ne contient que le serveur minimal
 # généré par Next + les assets, pas l'intégralité de node_modules.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -18,17 +18,7 @@ FROM node:22-slim AS builder
 WORKDIR /app
 RUN corepack enable
 
-# Variables publiques : Next les INLINE au build → elles doivent être présentes ici.
-# NEXT_PUBLIC_TRADE_URL = URL du sous-domaine Klartè Trade (lien « Trading »).
-ARG NEXT_PUBLIC_TRADE_URL
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ARG NEXT_PUBLIC_SITE_URL
-ENV NEXT_PUBLIC_TRADE_URL=$NEXT_PUBLIC_TRADE_URL \
-    NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
-    NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
-    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
-    NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

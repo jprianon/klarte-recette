@@ -1,4 +1,5 @@
 import type { Recipe, RecipeDraft, RecipeDifficulty, RecipeIngredient } from "@/types";
+import { tidyIngredient } from "@/features/recipes/quantities";
 
 /**
  * Accès aux recettes côté navigateur : appelle les routes /api/recipes, qui
@@ -49,7 +50,7 @@ export function recipeToView(r: Recipe & { has_image?: boolean }): RecipeView {
     cookMinutes: r.cook_minutes,
     totalMinutes: sumMinutes(r.prep_minutes, r.rest_minutes, r.cook_minutes),
     difficulty: r.difficulty,
-    ingredients: r.ingredients ?? [],
+    ingredients: (r.ingredients ?? []).map(tidyIngredient),
     steps: r.steps ?? [],
     tags: r.tags ?? [],
     kcal: r.kcal,
@@ -73,7 +74,7 @@ export function draftToView(d: RecipeDraft): RecipeView {
     cookMinutes: d.cookMinutes,
     totalMinutes: sumMinutes(d.prepMinutes, d.restMinutes, d.cookMinutes),
     difficulty: d.difficulty,
-    ingredients: d.ingredients,
+    ingredients: d.ingredients.map(tidyIngredient),
     steps: d.steps,
     tags: d.tags,
     kcal: d.kcal,
@@ -115,68 +116,6 @@ export async function uploadRecipeImage(id: string, file: Blob): Promise<void> {
 export async function deleteRecipeImage(id: string): Promise<void> {
   const res = await fetch(`/api/recipes/${id}/image`, { method: "DELETE" });
   if (!res.ok) throw new Error("delete_image_failed");
-}
-
-/* ── Dossiers ────────────────────────────────────────────────────────────── */
-
-export interface FolderSummary {
-  id: string;
-  name: string;
-  count: number;
-}
-
-export async function fetchFolders(): Promise<{ configured: boolean; folders: FolderSummary[] }> {
-  const res = await fetch("/api/folders", { cache: "no-store" });
-  if (!res.ok) throw new Error("folders_failed");
-  const data = await res.json();
-  return { configured: Boolean(data.configured), folders: (data.folders ?? []) as FolderSummary[] };
-}
-
-export async function createFolder(name: string): Promise<FolderSummary> {
-  const res = await fetch("/api/folders", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name }),
-  });
-  if (!res.ok) throw new Error("create_folder_failed");
-  return (await res.json()).folder as FolderSummary;
-}
-
-export async function deleteFolder(id: string): Promise<void> {
-  const res = await fetch(`/api/folders/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("delete_folder_failed");
-}
-
-export async function fetchFolderRecipes(
-  folderId: string,
-): Promise<(Recipe & { has_image?: boolean })[]> {
-  const res = await fetch(`/api/folders/${folderId}`, { cache: "no-store" });
-  if (!res.ok) throw new Error("folder_recipes_failed");
-  return (await res.json()).recipes ?? [];
-}
-
-export async function fetchRecipeFolderIds(recipeId: string): Promise<string[]> {
-  const res = await fetch(`/api/recipes/${recipeId}/folders`, { cache: "no-store" });
-  if (!res.ok) throw new Error("recipe_folders_failed");
-  return (await res.json()).folderIds ?? [];
-}
-
-export async function addRecipeToFolder(folderId: string, recipeId: string): Promise<void> {
-  const res = await fetch(`/api/folders/${folderId}/recipes`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ recipeId }),
-  });
-  if (!res.ok) throw new Error("add_to_folder_failed");
-}
-
-export async function removeRecipeFromFolder(folderId: string, recipeId: string): Promise<void> {
-  const res = await fetch(`/api/folders/${folderId}/recipes`, {
-    method: "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ recipeId }),
-  });
-  if (!res.ok) throw new Error("remove_from_folder_failed");
 }
 
 /* ── Liste de courses ────────────────────────────────────────────────────── */
@@ -289,11 +228,6 @@ export async function ocrRecipe(file: Blob): Promise<RecipeDraft> {
   return data.draft as RecipeDraft;
 }
 
-/** Libellé d'affichage d'un ingrédient (pour la liste de courses). */
-export function ingredientLabel(ing: { qty: string | null; unit: string | null; item: string }): string {
-  return [ing.qty, ing.unit, ing.item].filter(Boolean).join(" ");
-}
-
 /* ── Planning des repas ──────────────────────────────────────────────────── */
 
 export interface PlanMeal {
@@ -302,7 +236,10 @@ export interface PlanMeal {
   recipeId: string;
   title: string;
   hasImage: boolean;
+  slot: Slot | null;
 }
+
+export type Slot = "matin" | "midi" | "soir" | "encas";
 
 export async function fetchPlan(from: string, to: string): Promise<PlanMeal[]> {
   const res = await fetch(`/api/plan?from=${from}&to=${to}`, { cache: "no-store" });
@@ -314,20 +251,22 @@ export async function fetchPlan(from: string, to: string): Promise<PlanMeal[]> {
     recipe_id: string;
     title: string;
     has_image: boolean;
+    slot: Slot | null;
   }>).map((m) => ({
     id: m.id,
     date: m.plan_date,
     recipeId: m.recipe_id,
     title: m.title,
     hasImage: Boolean(m.has_image),
+    slot: m.slot ?? null,
   }));
 }
 
-export async function addPlan(date: string, recipeId: string): Promise<void> {
+export async function addPlan(date: string, recipeId: string, slot: Slot): Promise<void> {
   const res = await fetch("/api/plan", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ date, recipeId }),
+    body: JSON.stringify({ date, recipeId, slot }),
   });
   if (!res.ok) throw new Error("add_plan_failed");
 }

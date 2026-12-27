@@ -1,107 +1,27 @@
 import type { Config } from "tailwindcss";
 
-/**
- * Thème Tailwind — palette premium inspirée Apple (identique au mobile klarte-vie).
- * Les couleurs sémantiques pointent vers des variables CSS (globals.css) pour un
- * dark mode instantané. Différence web : pas de conteneur étroit, layouts larges.
- */
+/** Style « Piste », commun avec Klarte Coach : gris clair, cartes blanches, un seul accent. */
 const config: Config = {
-  darkMode: "class",
-  content: [
-    "./src/app/**/*.{ts,tsx}",
-    "./src/components/**/*.{ts,tsx}",
-    "./src/features/**/*.{ts,tsx}",
-  ],
+  content: ["./src/app/**/*.{ts,tsx}", "./src/components/**/*.{ts,tsx}", "./src/features/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        // Accents d'appétit / d'affect, pilotés par variables (dark mode auto).
-        honey: "hsl(var(--honey))",
-        berry: "hsl(var(--berry))",
-        // Accents catégories / domaines (issus de la palette iOS système).
-        klarte: {
-          blue: "#0a84ff",
-          indigo: "#5e5ce6",
-          green: "#30d158",
-          orange: "#ff9f0a",
-          violet: "#bf5af2",
-          pink: "#ff2d55",
-          red: "#ff453a",
-        },
+        fond: "#F2F3F5",
+        encre: "#101114",
+        gris: "#5B6068",
+        filet: "#ECEEF1",
+        vide: "#DADDE2",
+        piste: { DEFAULT: "#D63A12", texte: "#C8330F" },
       },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 6px)",
-        sm: "calc(var(--radius) - 10px)",
-      },
-      fontFamily: {
-        // Fallback natif iOS (SF Pro) tant que les web fonts ne sont pas chargées :
-        // évite le FOUT et donne un rendu système sur iPhone.
-        sans: [
-          "var(--font-sans)",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "SF Pro Text",
-          "system-ui",
-          "Segoe UI",
-          "sans-serif",
-        ],
-        // Titres : SF Pro natif sur iPhone (thèse « carnet natif »), Inter en
-        // secours ailleurs. Plus de Fredoka (trop juvénile pour des recettes).
-        display: [
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "SF Pro Display",
-          "var(--font-sans)",
-          "system-ui",
-          "sans-serif",
-        ],
-      },
+      fontFamily: { sans: ["var(--font-archivo)", "-apple-system", "system-ui", "sans-serif"] },
       keyframes: {
-        "fade-in": {
-          from: { opacity: "0", transform: "translateY(8px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
+        monte: { from: { opacity: "0", transform: "translateY(10px)" }, to: { opacity: "1", transform: "none" } },
+        feuille: { from: { transform: "translateY(60px)", opacity: "0" }, to: { transform: "none", opacity: "1" } },
       },
-      animation: {
-        "fade-in": "fade-in 0.4s ease-out both",
-      },
+      animation: { monte: "monte .22s ease-out", feuille: "feuille .22s ease-out" },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [],
 };
 
 export default config;

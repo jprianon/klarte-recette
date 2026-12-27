@@ -1,9 +1,10 @@
-/* Service worker minimal pour Klarte Vie Web.
+/* Service worker de Klarte Recette.
  * Stratégie : network-first pour la navigation (toujours le contenu frais),
- * cache-first pour les assets statiques. Objectif : installabilité + offline basique.
+ * cache-first pour les assets statiques, et dernière copie connue des recettes, de
+ * la semaine et des courses quand il n'y a pas de réseau (au magasin, en cuisine).
  */
-const CACHE = "klarte-vie-web-v2";
-const APP_SHELL = ["/", "/recettes", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE = "klarte-recette-v3";
+const APP_SHELL = ["/recettes", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -21,28 +22,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-/* Clic sur une notification « recette enregistrée » → focus l'app existante et
- * lui demande d'ouvrir la fiche, sinon ouvre une nouvelle fenêtre en deep-link. */
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const id = event.notification.data && event.notification.data.recipeId;
-  const target = id ? `/recettes?recipe=${id}` : "/recettes";
-
-  event.waitUntil(
-    (async () => {
-      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of wins) {
-        if (client.url.includes("/recettes")) {
-          await client.focus();
-          if (id) client.postMessage({ type: "open-recipe", id });
-          return;
-        }
-      }
-      await self.clients.openWindow(target);
-    })(),
-  );
-});
-
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -52,14 +31,33 @@ self.addEventListener("fetch", (event) => {
 
   // Navigation → network-first
   if (request.mode === "navigate") {
+    if (url.pathname !== "/recettes") return; // code d'accès, partage : jamais en cache
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(request, copy));
+          if (res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("/recettes", copy));
+          }
           return res;
         })
-        .catch(() => caches.match(request).then((r) => r || caches.match("/"))),
+        .catch(() => caches.match("/recettes")),
+    );
+    return;
+  }
+
+  // Données et photos → réseau d'abord, dernière copie connue sinon
+  if (/^\/api\/(recipes|plan|shopping)(\/|$)/.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request).then((r) => r || Response.error())),
     );
     return;
   }

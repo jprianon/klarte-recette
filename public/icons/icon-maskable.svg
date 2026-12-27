@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <!-- Variante pleine page (sans coins arrondis, motif réduit) : l'OS applique son propre masque. -->
-  <rect width="512" height="512" fill="#1F5A3E"/>
-  <g transform="translate(256 263) scale(0.86) translate(-256 -263)">
-    <path d="M256 168 V132 M214 178 L194 150 M298 178 L318 150" stroke="#F3D58A" stroke-width="16" stroke-linecap="round"/>
-    <circle cx="256" cy="204" r="18" fill="#FFFFFF"/>
-    <path d="M120 352 A136 136 0 0 1 392 352 Z" fill="#FFFFFF"/>
-    <path d="M172 320 A92 92 0 0 1 222 252" fill="none" stroke="#9FD3B3" stroke-width="16" stroke-linecap="round"/>
-    <rect x="96" y="364" width="320" height="30" rx="15" fill="#FFFFFF"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="0" fill="#D63A12"/><g transform="translate(256 256) scale(3.5)"><ellipse cx="4" cy="8" rx="53" ry="50" fill="#3D1220" opacity=".15"/><circle r="50" fill="#fff"/><circle r="41" fill="#F0A32E"/><path d="M0-41a41 41 0 0 0 0 82c-14-22-14-60 0-82z" fill="#FFF6DF"/><path d="M-34-12h6M-36 2h6M-28 14h6M-24-24h6M-20-2h5M-22 28h6" stroke="#E2D3AE" stroke-width="3" stroke-linecap="round"/><g fill="#FBE3B4"><rect x="6" y="-24" width="20" height="14" rx="6"/><rect x="16" y="-4" width="19" height="15" rx="6"/><rect x="2" y="12" width="21" height="14" rx="6"/></g><path d="M26 22c5-6 9-5 10-1-4 4-8 4-10 1zM8-2c1-6 6-8 9-5-1 5-5 7-9 5z" fill="#2E8B57"/></g></svg>

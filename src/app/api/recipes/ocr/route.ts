@@ -5,12 +5,13 @@ import { unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { formatNote } from "@/features/recipes/ai-provider";
+import { formatImage, formatNote } from "@/features/recipes/ai-provider";
 
 /**
  * POST /api/recipes/ocr — corps = image brute (content-type image/*).
- * Tesseract lit le texte de la capture, puis le moteur IA (Ollama/Claude) le
- * range dans le template. Renvoie { draft } comme /api/recipes/format.
+ * Avec une clé Claude, la photo est lue directement par le modèle. Sinon, ou si
+ * Claude échoue, Tesseract lit le texte puis le moteur disponible le met en
+ * fiche. Renvoie { draft } comme /api/recipes/format.
  */
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -26,6 +27,20 @@ function runTesseract(path: string): Promise<string> {
   });
 }
 
+/** Photo de téléphone → JPEG droit, 1568 px au plus (taille utile pour le modèle). */
+async function toJpeg(buf: Buffer): Promise<Buffer | null> {
+  try {
+    const sharp = (await import("sharp")).default;
+    return await sharp(buf)
+      .rotate()
+      .resize({ width: 1568, height: 1568, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.startsWith("image/")) {
@@ -38,6 +53,13 @@ export async function POST(request: Request) {
   }
   if (buf.length > 15_000_000) {
     return NextResponse.json({ error: "too_large", message: "Image trop lourde (max 15 Mo)." }, { status: 413 });
+  }
+
+  const jpeg = await toJpeg(buf);
+  const supported = /^image\/(jpeg|png|webp|gif)$/.exec(contentType.split(";")[0]!.trim());
+  if (jpeg || supported) {
+    const seen = await formatImage(jpeg ?? buf, jpeg ? "image/jpeg" : supported![0]);
+    if (seen?.ok) return NextResponse.json({ draft: seen.draft });
   }
 
   const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";

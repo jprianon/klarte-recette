@@ -8,6 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 
 /** Formate une durée en minutes de façon lisible : 90 -> "1 h 30". */
 export function formatDuration(minutes: number): string {
+  if (minutes >= 2880) return `${Math.round(minutes / 1440)} jours`;
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

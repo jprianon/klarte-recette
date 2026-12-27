@@ -17,6 +17,11 @@ export function PWARegister() {
         // enregistrement optionnel : on échoue silencieusement
       });
     };
+    // La page a souvent fini de charger avant cet effet : « load » ne viendrait plus.
+    if (document.readyState === "complete") {
+      onLoad();
+      return;
+    }
     window.addEventListener("load", onLoad);
     return () => window.removeEventListener("load", onLoad);
   }, []);

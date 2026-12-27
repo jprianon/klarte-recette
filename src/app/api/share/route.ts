@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       {
         ok: true,
         status: "pending",
-        message: "Import en cours : la recette apparaîtra dans Clarté d'ici une minute.",
+        message: "Import en cours : la recette apparaîtra dans tes recettes d'ici une minute.",
       },
       { status: 202 },
     );
@@ -128,6 +128,6 @@ export async function POST(request: Request) {
     status: "saved",
     id: outcome.id,
     title: outcome.title,
-    message: `« ${outcome.title} » ajoutée à Clarté.`,
+    message: `« ${outcome.title} » ajoutée à tes recettes.`,
   });
 }

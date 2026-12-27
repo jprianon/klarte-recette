@@ -37,7 +37,7 @@ Si l'icône n'apparaît pas, touche **Plus** au bout de la ligne des apps ou des
 actions.
 
 Une notification s'affiche :
-- « « Tarte au citron » ajoutée à Clarté. » : la recette est dans ton carnet ;
+- « « Tarte au citron » ajoutée à tes recettes. » : la recette est dans ton carnet ;
 - « Import en cours… » : l'IA est lente, la recette apparaîtra d'ici une
   minute ;
 - sinon, le message explique pourquoi (code incorrect, page illisible…).
