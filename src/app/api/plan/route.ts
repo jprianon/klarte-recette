@@ -4,6 +4,7 @@ import { dbAddPlan, dbListPlan, hasDb } from "@/lib/db";
 
 export const runtime = "nodejs";
 
+const SLOTS = ["matin", "midi", "soir", "encas"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
@@ -26,11 +27,12 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const date = typeof body?.date === "string" ? body.date : "";
   const recipeId = typeof body?.recipeId === "string" ? body.recipeId : "";
+  const slot = SLOTS.includes(body?.slot) ? (body.slot as string) : null;
   if (!DATE_RE.test(date) || !recipeId) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
   try {
-    await dbAddPlan(date, recipeId);
+    await dbAddPlan(date, recipeId, slot);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "db_error" }, { status: 500 });

@@ -174,14 +174,12 @@ export function DictateButton({
       aria-label={listening ? "Arrêter la dictée" : "Dicter"}
       title={listening ? "Arrêter la dictée" : "Dicter"}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
-        listening
-          ? "animate-pulse bg-destructive text-destructive-foreground shadow-md"
-          : "bg-primary/10 text-primary hover:bg-primary/20",
+        "grid size-11 flex-none place-items-center rounded-[14px] transition-transform active:scale-95",
+        listening ? "animate-pulse bg-piste text-white" : "bg-fond text-encre",
         className,
       )}
     >
-      {listening ? <Square className="size-3.5 fill-current" /> : <Mic className="size-[18px]" />}
+      {listening ? <Square className="size-3.5 fill-current" /> : <Mic className="size-5" />}
     </button>
   );
 }

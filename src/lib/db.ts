@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 
 import type { Recipe, RecipeDraft } from "@/types";
+import { mergeShopping } from "@/features/recipes/quantities";
 
 /**
  * Accès base de données — Postgres auto-hébergé sur le VPS (conteneur `db`).
@@ -83,7 +84,8 @@ async function ready(): Promise<Pool> {
            recipe_id  uuid references recipes(id) on delete cascade,
            created_at timestamptz not null default now()
          );
-         create index if not exists meal_plan_date_idx on meal_plan (plan_date);`,
+         create index if not exists meal_plan_date_idx on meal_plan (plan_date);
+         alter table meal_plan add column if not exists slot text;`,
       )
       .then(() => undefined)
       .catch((e) => {
@@ -134,81 +136,6 @@ export async function dbDeleteImage(id: string): Promise<void> {
   await p.query("delete from recipe_images where recipe_id = $1", [id]);
 }
 
-/* ── Dossiers (collections) ──────────────────────────────────────────────── */
-
-export interface FolderSummary {
-  id: string;
-  name: string;
-  count: number;
-}
-
-export async function dbListFolders(): Promise<FolderSummary[]> {
-  const p = await ready();
-  const { rows } = await p.query<FolderSummary>(
-    `select f.id, f.name, count(fr.recipe_id)::int as count
-       from folders f
-       left join folder_recipes fr on fr.folder_id = f.id
-      group by f.id
-      order by f.created_at desc`,
-  );
-  return rows;
-}
-
-export async function dbCreateFolder(name: string): Promise<FolderSummary> {
-  const p = await ready();
-  const { rows } = await p.query<{ id: string; name: string }>(
-    "insert into folders (name) values ($1) returning id, name",
-    [name],
-  );
-  const f = rows[0];
-  if (!f) throw new Error("Création du dossier impossible.");
-  return { id: f.id, name: f.name, count: 0 };
-}
-
-export async function dbDeleteFolder(id: string): Promise<void> {
-  const p = await ready();
-  await p.query("delete from folders where id = $1", [id]);
-}
-
-export async function dbFolderRecipes(folderId: string): Promise<RecipeRow[]> {
-  const p = await ready();
-  const { rows } = await p.query<RecipeRow>(
-    `select r.*, (ri.recipe_id is not null) as has_image
-       from folder_recipes fr
-       join recipes r on r.id = fr.recipe_id
-       left join recipe_images ri on ri.recipe_id = r.id
-      where fr.folder_id = $1
-      order by r.created_at desc`,
-    [folderId],
-  );
-  return rows;
-}
-
-export async function dbRecipeFolderIds(recipeId: string): Promise<string[]> {
-  const p = await ready();
-  const { rows } = await p.query<{ folder_id: string }>(
-    "select folder_id from folder_recipes where recipe_id = $1",
-    [recipeId],
-  );
-  return rows.map((r) => r.folder_id);
-}
-
-export async function dbAddToFolder(folderId: string, recipeId: string): Promise<void> {
-  const p = await ready();
-  await p.query(
-    "insert into folder_recipes (folder_id, recipe_id) values ($1, $2) on conflict do nothing",
-    [folderId, recipeId],
-  );
-}
-
-export async function dbRemoveFromFolder(folderId: string, recipeId: string): Promise<void> {
-  const p = await ready();
-  await p.query("delete from folder_recipes where folder_id = $1 and recipe_id = $2", [
-    folderId,
-    recipeId,
-  ]);
-}
-
 /* ── Liste de courses ────────────────────────────────────────────────────── */
 
 export interface ShoppingItem {
@@ -226,11 +153,32 @@ export async function dbListShopping(): Promise<ShoppingItem[]> {
 }
 
 export async function dbAddShopping(labels: string[]): Promise<void> {
-  const clean = labels.map((l) => l.trim()).filter(Boolean);
+  const clean = labels.map((l) => l.trim().slice(0, 200)).filter(Boolean).slice(0, 300);
   if (clean.length === 0) return;
   const p = await ready();
-  const values = clean.map((_, i) => `($${i + 1})`).join(", ");
-  await p.query(`insert into shopping_items (label) values ${values}`, clean);
+  const client = await p.connect();
+  try {
+    await client.query("begin");
+    // Deux ajouts simultanés (deux téléphones) passent l'un après l'autre.
+    await client.query("lock table shopping_items in share row exclusive mode");
+    const { rows } = await client.query<{ id: string; label: string }>(
+      "select id, label from shopping_items where checked = false order by created_at",
+    );
+    const { update, insert } = mergeShopping(rows, clean);
+    for (const u of update) {
+      await client.query("update shopping_items set label = $2 where id = $1", [u.id, u.label]);
+    }
+    if (insert.length > 0) {
+      const values = insert.map((_, i) => `($${i + 1})`).join(", ");
+      await client.query(`insert into shopping_items (label) values ${values}`, insert);
+    }
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 export async function dbSetShoppingChecked(id: string, checked: boolean): Promise<void> {
@@ -258,12 +206,13 @@ export interface PlanMealRow {
   recipe_id: string;
   title: string;
   has_image: boolean;
+  slot: string | null;
 }
 
 export async function dbListPlan(from: string, to: string): Promise<PlanMealRow[]> {
   const p = await ready();
   const { rows } = await p.query<PlanMealRow>(
-    `select mp.id, mp.plan_date::text as plan_date, mp.recipe_id, r.title,
+    `select mp.id, mp.plan_date::text as plan_date, mp.recipe_id, mp.slot, r.title,
             (ri.recipe_id is not null) as has_image
        from meal_plan mp
        join recipes r on r.id = mp.recipe_id
@@ -275,9 +224,13 @@ export async function dbListPlan(from: string, to: string): Promise<PlanMealRow[
   return rows;
 }
 
-export async function dbAddPlan(date: string, recipeId: string): Promise<void> {
+export async function dbAddPlan(date: string, recipeId: string, slot: string | null): Promise<void> {
   const p = await ready();
-  await p.query("insert into meal_plan (plan_date, recipe_id) values ($1, $2)", [date, recipeId]);
+  await p.query("insert into meal_plan (plan_date, recipe_id, slot) values ($1, $2, $3)", [
+    date,
+    recipeId,
+    slot,
+  ]);
 }
 
 export async function dbDeletePlan(id: string): Promise<void> {

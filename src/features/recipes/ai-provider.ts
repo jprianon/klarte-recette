@@ -2,23 +2,38 @@ import type { RecipeDraft } from "@/types";
 import { FORMAT_SYSTEM_PROMPT, RECIPE_JSON_SCHEMA, recipeDraftSchema } from "./format";
 
 /**
- * Reformatage « note → recette structurée », indépendant du fournisseur d'IA.
+ * Reformatage « note ou photo → recette structurée ».
  *
- * Choix du provider via l'env (runtime, côté serveur uniquement) :
- *   RECIPE_AI_PROVIDER=ollama  → LLM local sur le VPS (gratuit, privé)
- *   RECIPE_AI_PROVIDER=claude  → API Claude
- *   (non défini)               → Claude si ANTHROPIC_API_KEY présent, sinon 503
+ * Moteur, choisi à l'exécution (variables d'env, serveur uniquement) :
+ *   ANTHROPIC_API_KEY présente → Claude, avec Ollama en secours si OLLAMA_URL existe
+ *   sinon OLLAMA_URL présente  → Ollama (LLM local sur le VPS)
+ *   sinon                      → 503, l'app propose la saisie à la main
  *
- * Les deux chemins renvoient le MÊME template (RECIPE_JSON_SCHEMA), donc l'UI et
- * le reste du code sont identiques quel que soit le moteur.
+ * Tous les chemins renvoient le MÊME template (RECIPE_JSON_SCHEMA).
  */
 
 export type FormatResult =
   | { ok: true; draft: RecipeDraft }
   | { ok: false; status: number; error: string; message: string };
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const CLAUDE_MODEL = "claude-opus-4-8";
+const ANTHROPIC_URL = `${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`;
+/** Clé Claude, ou vide. L'exemple « sk-ant-... » du .env ne compte pas. */
+const claudeKey = () => {
+  const key = process.env.ANTHROPIC_API_KEY?.trim() ?? "";
+  return key.includes("...") ? "" : key;
+};
+
+/** Modèle principal, puis modèle de secours s'il est refusé ou surchargé. */
+const claudeModels = () => [
+  ...new Set([process.env.RECIPE_CLAUDE_MODEL || "claude-sonnet-5-6", "claude-haiku-5-5"]),
+];
+
+type ClaudeContent =
+  | string
+  | [
+      { type: "image"; source: { type: "base64"; media_type: string; data: string } },
+      { type: "text"; text: string },
+    ];
 
 /** Transforme un texte JSON en brouillon validé, ou une erreur normalisée. */
 function parseDraft(text: string | undefined): FormatResult {
@@ -60,17 +75,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
 }
 
 /** ─── Claude (API) ─────────────────────────────────────────────────────── */
-async function formatWithClaude(note: string): Promise<FormatResult> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return {
-      ok: false,
-      status: 503,
-      error: "ai_unavailable",
-      message: "Reformatage Claude non configuré (ANTHROPIC_API_KEY absente).",
-    };
-  }
-
+async function askClaude(model: string, content: ClaudeContent): Promise<FormatResult> {
   let res: Response;
   try {
     res = await fetchWithTimeout(
@@ -78,42 +83,54 @@ async function formatWithClaude(note: string): Promise<FormatResult> {
       {
         method: "POST",
         headers: {
-          "x-api-key": apiKey,
+          "x-api-key": claudeKey(),
           "anthropic-version": "2023-06-01",
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: CLAUDE_MODEL,
-          max_tokens: 2048,
+          model,
+          // Le modèle réfléchit avant de répondre : la marge couvre les deux.
+          max_tokens: 8000,
           system: FORMAT_SYSTEM_PROMPT,
-          messages: [{ role: "user", content: note }],
+          messages: [{ role: "user", content }],
           output_config: { format: { type: "json_schema", schema: RECIPE_JSON_SCHEMA } },
         }),
       },
-      60_000,
+      50_000,
     );
   } catch {
-    return { ok: false, status: 502, error: "upstream_unreachable", message: "API Claude injoignable." };
+    return { ok: false, status: 502, error: "upstream_unreachable", message: "Claude est injoignable." };
   }
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    return {
-      ok: false,
-      status: 502,
-      error: "upstream_error",
-      message: `Claude ${res.status} — ${detail.slice(0, 300)}`,
-    };
+    console.error(`[ai-provider] Claude ${model} ${res.status}`, detail.slice(0, 300));
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, status: 502, error: "bad_key", message: "La clé Claude est refusée." };
+    }
+    if (/credit balance|billing/i.test(detail)) {
+      return { ok: false, status: 502, error: "no_credit", message: "Le crédit Claude est épuisé." };
+    }
+    return { ok: false, status: 502, error: "upstream_error", message: `Claude a répondu ${res.status}.` };
   }
 
-  const payload = await res.json();
+  const payload = await res.json().catch(() => null);
   if (payload?.stop_reason === "refusal") {
-    return { ok: false, status: 422, error: "refused", message: "Demande refusée par le modèle." };
+    return { ok: false, status: 422, error: "refused", message: "Claude a refusé cette demande." };
   }
   const text = Array.isArray(payload?.content)
     ? payload.content.find((b: { type?: string }) => b?.type === "text")?.text
     : undefined;
   return parseDraft(text);
+}
+
+async function formatWithClaude(content: ClaudeContent): Promise<FormatResult> {
+  let last: FormatResult | undefined;
+  for (const model of claudeModels()) {
+    last = await askClaude(model, content);
+    if (last.ok || ["bad_key", "no_credit", "refused"].includes(last.error)) return last;
+  }
+  return last!;
 }
 
 /** ─── Ollama (LLM local sur le VPS) ────────────────────────────────────── */
@@ -179,15 +196,32 @@ async function formatWithOllama(note: string): Promise<FormatResult> {
   return parseDraft(payload?.message?.content);
 }
 
-/** Point d'entrée : dispatche selon RECIPE_AI_PROVIDER. */
+/** Note ou texte de page → fiche. */
 export async function formatNote(note: string): Promise<FormatResult> {
-  const provider = (process.env.RECIPE_AI_PROVIDER ?? "").toLowerCase();
-  if (provider === "ollama") return formatWithOllama(note);
-  if (provider === "claude" || process.env.ANTHROPIC_API_KEY) return formatWithClaude(note);
+  if (claudeKey()) {
+    const result = await formatWithClaude(note);
+    if (result.ok || !process.env.OLLAMA_URL) return result;
+    console.error("[ai-provider] Claude indisponible, repli sur Ollama :", result.message);
+    const local = await formatWithOllama(note);
+    return local.ok ? local : result;
+  }
+  if (process.env.OLLAMA_URL) return formatWithOllama(note);
   return {
     ok: false,
     status: 503,
     error: "ai_unavailable",
-    message: "Aucun fournisseur d'IA configuré (RECIPE_AI_PROVIDER / ANTHROPIC_API_KEY).",
+    message: "La mise en forme automatique n'est pas configurée.",
   };
+}
+
+/**
+ * Photo d'une recette → fiche, lue directement par Claude.
+ * null sans clé Claude : l'appelant passe alors par l'OCR.
+ */
+export async function formatImage(data: Buffer, mediaType: string): Promise<FormatResult | null> {
+  if (!claudeKey()) return null;
+  return formatWithClaude([
+    { type: "image", source: { type: "base64", media_type: mediaType, data: data.toString("base64") } },
+    { type: "text", text: "Voici la photo ou la capture d'une recette. Mets-la en fiche." },
+  ]);
 }

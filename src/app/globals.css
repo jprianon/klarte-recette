@@ -3,127 +3,62 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    /* Palette claire « carnet de cuisine » : porcelaine à biais vert (pas de
-       blanc clinique), basilic vivant, miel chaud pour l'appétit, framboise
-       pour les favoris. Neutres choisis vers l'accent, pas hérités. */
-    --background: 96 15% 94%; /* porcelaine */
-    --foreground: 150 14% 12%; /* encre vert-ardoise */
-
-    --card: 0 0% 100%;
-    --card-foreground: 150 14% 12%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 150 14% 12%;
-
-    --primary: 151 47% 33%; /* vert basilic */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 96 14% 91%;
-    --secondary-foreground: 150 14% 12%;
-
-    --muted: 96 12% 89%;
-    --muted-foreground: 140 6% 37%;
-
-    --accent: 96 14% 91%;
-    --accent-foreground: 150 14% 12%;
-
-    --destructive: 5 78% 57%; /* #FF453A */
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 96 14% 86%;
-    --input: 96 14% 86%;
-    --ring: 151 47% 33%;
-
-    /* Accents d'appétit / d'affect — s'adaptent au thème. */
-    --honey: 34 72% 49%; /* miel : nutrition, mises en avant chaudes */
-    --berry: 347 50% 50%; /* framboise : favoris */
-
-    --radius: 1.375rem; /* 22px — cartes plus douces */
-  }
-
-  .dark {
-    --background: 150 12% 6%; /* vert-noir profond */
-    --foreground: 96 12% 93%;
-
-    --card: 140 13% 10%;
-    --card-foreground: 96 12% 93%;
-
-    --popover: 140 13% 10%;
-    --popover-foreground: 96 12% 93%;
-
-    --primary: 151 35% 49%; /* basilic lumineux sur fond sombre */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 135 12% 14%;
-    --secondary-foreground: 96 12% 93%;
-
-    --muted: 135 10% 16%;
-    --muted-foreground: 140 8% 63%;
-
-    --accent: 135 12% 15%;
-    --accent-foreground: 96 12% 93%;
-
-    --destructive: 5 78% 57%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 132 12% 18%;
-    --input: 132 12% 18%;
-    --ring: 151 35% 49%;
-
-    --honey: 35 76% 59%;
-    --berry: 347 66% 65%;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-
   html {
-    text-rendering: optimizeLegibility;
-    /* iOS : pas d'agrandissement auto du texte en rotation / lecture. */
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
-
   body {
-    @apply bg-background text-foreground antialiased;
-    /* iOS PWA : pas de rebond « rubber-band » de tout le document (feel natif). */
+    @apply bg-fond font-sans text-[16px] leading-[22px] text-encre antialiased;
     overscroll-behavior-y: none;
   }
-
-  /* iOS : supprime le flash gris et le menu long-press sur les éléments tactiles. */
   a,
   button,
-  [role="button"],
-  label,
-  summary {
+  label {
     -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
-
-  /* iOS : scroll inertiel + confinement du rebond dans les zones scrollables. */
-  .overflow-y-auto,
-  .overflow-auto,
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
+  :focus-visible {
+    outline: 3px solid #101114;
+    outline-offset: 2px;
   }
-
-  /* iOS Safari zoome la page dès qu'un champ < 16px est focalisé. Sur écrans
-     tactiles uniquement, on force 16px (le rendu compact desktop est préservé). */
-  @media (pointer: coarse) {
-    input,
-    select,
-    textarea {
-      font-size: 16px;
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* sous 16 px, iOS zoome sur le champ */
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
     }
   }
+}
 
-  /* Sélection aux couleurs de la marque plutôt que le bleu système. */
-  ::selection {
-    background-color: hsl(var(--primary) / 0.18);
+@layer components {
+  .titre {
+    @apply text-[34px] font-extrabold leading-[38px];
+    font-stretch: 112%;
+    letter-spacing: -0.6px;
+    overflow-wrap: anywhere;
+  }
+  .sous-titre {
+    @apply text-[19px] font-extrabold leading-6;
+  }
+  .carte {
+    @apply rounded-[22px] bg-white;
+  }
+  .bouton {
+    @apply flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] bg-piste px-4 text-[17px] font-extrabold text-white transition-transform active:scale-[.98] disabled:opacity-50;
+  }
+  .bouton-clair {
+    @apply flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[18px] bg-white px-4 text-[16px] font-bold text-encre transition-transform active:scale-[.98] disabled:opacity-50;
+  }
+  .carre {
+    @apply flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-white transition-transform active:scale-95;
+  }
+  .champ {
+    @apply w-full rounded-[14px] border-0 bg-fond px-3.5 py-3 text-encre outline-none placeholder:text-gris focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-encre;
   }
 }

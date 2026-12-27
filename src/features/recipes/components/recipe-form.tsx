@@ -1,217 +1,336 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Loader2 } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useRef, useState } from "react";
+import { Camera, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { RecipeDifficulty, RecipeDraft, RecipeIngredient } from "@/types";
+
+import type { RecipeDifficulty, RecipeDraft } from "@/types";
 import { SUGGESTED_CATEGORIES } from "@/features/recipes/format";
+import { ingredientLine, parseIngredientLine } from "@/features/recipes/quantities";
+import {
+  deleteRecipeImage,
+  uploadRecipeImage,
+  viewToDraft,
+  type RecipeView,
+} from "@/features/recipes/service";
+import { BackButton, Page, Segments, Sheet, Visual } from "./common";
 import { DictateButton } from "./dictate-button";
 
-/**
- * Formulaire structuré d'une recette — réutilisé pour la saisie manuelle (vide)
- * et la modification (pré-rempli via `initial`). Produit un RecipeDraft.
- */
+const str = (n: number | null | undefined) => (n == null ? "" : String(n));
+const int = (s: string) => {
+  const n = Math.round(Number(s.replace(",", ".")));
+  return s.trim() && Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/** Saisie ou correction d'une recette. Produit une fiche complète. */
 export function RecipeForm({
+  title: heading,
   initial,
   submitLabel,
-  submitting = false,
   onSubmit,
+  onBack,
+  top,
+  bottom,
 }: {
+  title: string;
   initial?: RecipeDraft | null;
   submitLabel: string;
-  submitting?: boolean;
-  onSubmit: (draft: RecipeDraft) => void;
+  onSubmit: (draft: RecipeDraft) => Promise<void>;
+  onBack: () => void;
+  top?: React.ReactNode;
+  bottom?: React.ReactNode;
 }) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [categoryName, setCategoryName] = useState(initial?.categoryName ?? "");
-  const [servings, setServings] = useState(numToStr(initial?.servings));
-  const [prep, setPrep] = useState(numToStr(initial?.prepMinutes));
-  const [rest, setRest] = useState(numToStr(initial?.restMinutes));
-  const [cook, setCook] = useState(numToStr(initial?.cookMinutes));
-  const [kcal, setKcal] = useState(numToStr(initial?.kcal));
-  const [carbs, setCarbs] = useState(numToStr(initial?.carbsG));
-  const [protein, setProtein] = useState(numToStr(initial?.proteinG));
-  const [fat, setFat] = useState(numToStr(initial?.fatG));
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({
+    title: initial?.title ?? "",
+    category: initial?.categoryName ?? "",
+    servings: str(initial?.servings),
+    prep: str(initial?.prepMinutes),
+    rest: str(initial?.restMinutes),
+    cook: str(initial?.cookMinutes),
+    kcal: str(initial?.kcal),
+    protein: str(initial?.proteinG),
+    carbs: str(initial?.carbsG),
+    fat: str(initial?.fatG),
+    ingredients: (initial?.ingredients ?? []).map(ingredientLine).join("\n"),
+    steps: (initial?.steps ?? []).join("\n"),
+    tags: (initial?.tags ?? []).join(", "),
+  });
   const [difficulty, setDifficulty] = useState<RecipeDifficulty>(initial?.difficulty ?? "facile");
-  const [ingredientsText, setIngredientsText] = useState(
-    initial ? ingredientsToText(initial.ingredients) : "",
-  );
-  const [stepsText, setStepsText] = useState(initial ? initial.steps.join("\n") : "");
-  const [tagsText, setTagsText] = useState(initial ? initial.tags.join(", ") : "");
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
-  function submit() {
-    if (title.trim().length < 1) {
-      toast.error("Donne au moins un titre.");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!f.title.trim()) {
+      toast.error("Donne un nom à la recette.");
       return;
     }
-    const num = (s: string) => (s.trim() ? Number(s) : null);
-    onSubmit({
-      title: title.trim(),
-      categoryName: categoryName.trim() || "Plats",
-      servings: num(servings),
-      prepMinutes: num(prep),
-      restMinutes: num(rest),
-      cookMinutes: num(cook),
-      difficulty,
-      ingredients: ingredientsText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map(parseIngredientLine),
-      steps: stepsText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean),
-      tags: tagsText
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-      kcal: num(kcal),
-      carbsG: num(carbs),
-      proteinG: num(protein),
-      fatG: num(fat),
-    });
+    setBusy(true);
+    try {
+      await onSubmit({
+        title: f.title.trim(),
+        categoryName: f.category.trim() || "Plats",
+        servings: int(f.servings) || null,
+        prepMinutes: int(f.prep),
+        restMinutes: int(f.rest),
+        cookMinutes: int(f.cook),
+        difficulty,
+        ingredients: lines(f.ingredients).map(parseIngredientLine),
+        steps: lines(f.steps),
+        tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        kcal: int(f.kcal),
+        carbsG: int(f.carbs),
+        proteinG: int(f.protein),
+        fatG: int(f.fat),
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "La recette n'a pas pu être enregistrée.");
+    } finally {
+      setBusy(false);
+    }
   }
 
+  const number = (k: keyof typeof f, label: string) => (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[14px] font-bold">{label}</span>
+      <input
+        inputMode="numeric"
+        value={f[k]}
+        onChange={(e) => set(k)(e.target.value)}
+        className="champ"
+      />
+    </label>
+  );
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Titre">
-          <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} />
-        </Field>
-        <Field label="Catégorie">
-          <input
-            className={inputCls}
-            value={categoryName}
-            onChange={(e) => setCategoryName(e.target.value)}
-            list="cat-suggestions"
-            placeholder="Plats"
-          />
-          <datalist id="cat-suggestions">
-            {SUGGESTED_CATEGORIES.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </Field>
-        <Field label="Portions">
-          <input type="number" min={1} className={inputCls} value={servings} onChange={(e) => setServings(e.target.value)} />
-        </Field>
-        <Field label="Prépa (min)">
-          <input type="number" min={0} className={inputCls} value={prep} onChange={(e) => setPrep(e.target.value)} />
-        </Field>
-        <Field label="Repos (min)">
-          <input type="number" min={0} className={inputCls} value={rest} onChange={(e) => setRest(e.target.value)} />
-        </Field>
-        <Field label="Cuisson (min)">
-          <input type="number" min={0} className={inputCls} value={cook} onChange={(e) => setCook(e.target.value)} />
-        </Field>
-      </div>
-      <div className="grid grid-cols-4 gap-3">
-        <Field label="kcal">
-          <input type="number" min={0} className={inputCls} value={kcal} onChange={(e) => setKcal(e.target.value)} />
-        </Field>
-        <Field label="Gluc. g">
-          <input type="number" min={0} className={inputCls} value={carbs} onChange={(e) => setCarbs(e.target.value)} />
-        </Field>
-        <Field label="Prot. g">
-          <input type="number" min={0} className={inputCls} value={protein} onChange={(e) => setProtein(e.target.value)} />
-        </Field>
-        <Field label="Lip. g">
-          <input type="number" min={0} className={inputCls} value={fat} onChange={(e) => setFat(e.target.value)} />
-        </Field>
-      </div>
-      <Field label="Difficulté">
-        <select
-          className={inputCls}
-          value={difficulty}
-          onChange={(e) => setDifficulty(e.target.value as RecipeDifficulty)}
-        >
-          <option value="facile">Facile</option>
-          <option value="moyen">Moyen</option>
-          <option value="difficile">Difficile</option>
-        </select>
-      </Field>
-      <Field label="Ingrédients (un par ligne)">
-        <div className="relative">
-          <textarea
-            rows={5}
-            className={cn(inputCls, "pb-11")}
-            value={ingredientsText}
-            onChange={(e) => setIngredientsText(e.target.value)}
-            placeholder={"2 blancs de poulet\n400 ml lait de coco\n1 oignon"}
-          />
-          <DictateButton
-            value={ingredientsText}
-            onChange={setIngredientsText}
-            joiner={"\n"}
-            className="absolute bottom-2 right-2"
-          />
-        </div>
-      </Field>
-      <Field label="Préparation (une étape par ligne)">
-        <div className="relative">
-          <textarea
-            rows={5}
-            className={cn(inputCls, "pb-11")}
-            value={stepsText}
-            onChange={(e) => setStepsText(e.target.value)}
-          />
-          <DictateButton
-            value={stepsText}
-            onChange={setStepsText}
-            joiner={"\n"}
-            className="absolute bottom-2 right-2"
-          />
-        </div>
-      </Field>
-      <Field label="Tags (séparés par des virgules)">
-        <input
-          className={inputCls}
-          value={tagsText}
-          onChange={(e) => setTagsText(e.target.value)}
-          placeholder="Plats, Asiatique, À refaire"
-        />
-      </Field>
-      <div>
-        <Button onClick={submit} disabled={submitting}>
-          {submitting ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+    <Page
+      footer={
+        <button type="submit" form="recette" disabled={busy} className="bouton">
+          {busy && <Loader2 className="size-5 animate-spin" />}
           {submitLabel}
-        </Button>
+        </button>
+      }
+    >
+      <BackButton onClick={onBack} />
+      <h1 className="titre px-1">{heading}</h1>
+      {top}
+      <form id="recette" onSubmit={submit} className="flex flex-col gap-3.5">
+        <div className="carte flex flex-col gap-4 p-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[14px] font-bold">Nom</span>
+            <input value={f.title} onChange={(e) => set("title")(e.target.value)} className="champ" />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[14px] font-bold">Catégorie</span>
+            <input
+              value={f.category}
+              onChange={(e) => set("category")(e.target.value)}
+              list="categories"
+              placeholder="Plats"
+              className="champ"
+            />
+            <datalist id="categories">
+              {SUGGESTED_CATEGORIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+        </div>
+
+        <div className="carte flex flex-col gap-4 p-4">
+          <Lines
+            id="ingredients"
+            label="Ingrédients, un par ligne"
+            value={f.ingredients}
+            onChange={set("ingredients")}
+            placeholder={"2 blancs de poulet\n400 ml lait de coco"}
+          />
+          <Lines id="etapes" label="Étapes, une par ligne" value={f.steps} onChange={set("steps")} />
+        </div>
+
+        <div className="carte grid grid-cols-2 gap-4 p-4">
+          {number("servings", "Personnes")}
+          {number("prep", "Préparation (min)")}
+          {number("rest", "Repos (min)")}
+          {number("cook", "Cuisson (min)")}
+        </div>
+
+        <div className="carte flex flex-col gap-3 p-4">
+          <p className="text-[14px] leading-5 text-gris">Pour toute la recette, pas par personne.</p>
+          <div className="grid grid-cols-2 gap-4">
+            {number("protein", "Protéines (g)")}
+            {number("carbs", "Glucides (g)")}
+            {number("fat", "Lipides (g)")}
+            {number("kcal", "Calories")}
+          </div>
+        </div>
+
+        <div className="carte flex flex-col gap-4 p-4">
+          <Segments
+            label="Difficulté"
+            value={difficulty}
+            onChange={setDifficulty}
+            options={[
+              { id: "facile", name: "Facile" },
+              { id: "moyen", name: "Moyen" },
+              { id: "difficile", name: "Difficile" },
+            ]}
+          />
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[14px] font-bold">Tags, séparés par des virgules</span>
+            <input value={f.tags} onChange={(e) => set("tags")(e.target.value)} className="champ" />
+          </label>
+        </div>
+      </form>
+      {bottom}
+    </Page>
+  );
+}
+
+function Lines({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex min-h-11 items-center justify-between">
+        <label htmlFor={id} className="text-[14px] font-bold">
+          {label}
+        </label>
+        <DictateButton value={value} onChange={onChange} joiner={"\n"} />
       </div>
+      <textarea
+        id={id}
+        rows={Math.min(16, Math.max(5, value.split("\n").length + 1))}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="champ"
+      />
     </div>
   );
 }
 
-/** Découpe une ligne d'ingrédient en {qty, unit, item} (best-effort). */
-export function parseIngredientLine(line: string): RecipeIngredient {
-  const m = line.trim().match(/^([\d.,/]+)\s*([^\s\d][^\s]*)?\s+(.+)$/);
-  if (m) {
-    return { qty: m[1] ?? null, unit: m[2] ?? null, item: (m[3] ?? line).trim() };
+/** Écran « Modifier » : la fiche, sa photo et la suppression. */
+export function EditPage({
+  view,
+  imageVersion,
+  onBack,
+  onSave,
+  onImage,
+  onDelete,
+}: {
+  view: RecipeView;
+  imageVersion: number;
+  onBack: () => void;
+  onSave: (d: RecipeDraft) => Promise<void>;
+  onImage: (hasImage: boolean) => void;
+  onDelete: () => Promise<void>;
+}) {
+  const file = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const chosen = e.target.files?.[0];
+    e.target.value = "";
+    if (!chosen || !view.id) return;
+    setSending(true);
+    try {
+      await uploadRecipeImage(view.id, await shrink(chosen, 1600).catch(() => chosen));
+      onImage(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "La photo n'a pas pu être envoyée.");
+    } finally {
+      setSending(false);
+    }
   }
-  return { qty: null, unit: null, item: line.trim() };
-}
 
-function ingredientsToText(ings: RecipeIngredient[]): string {
-  return ings.map((i) => [i.qty, i.unit, i.item].filter(Boolean).join(" ")).join("\n");
-}
-
-function numToStr(n: number | null | undefined): string {
-  return n == null ? "" : String(n);
-}
-
-const inputCls =
-  "w-full rounded-xl border border-border bg-secondary/40 px-3 py-2 text-[13.5px] text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      {children}
-    </label>
+    <>
+      <RecipeForm
+        title="Modifier"
+        initial={viewToDraft(view)}
+        submitLabel="Enregistrer"
+        onSubmit={onSave}
+        onBack={onBack}
+        top={
+          <div className="carte flex items-center gap-3 p-3">
+            <Visual recipe={view} width={240} version={imageVersion} className="size-20 flex-none rounded-2xl" />
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => file.current?.click()}
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-fond px-3 font-bold"
+            >
+              {sending ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
+              {view.hasImage ? "Changer la photo" : "Mettre une photo"}
+            </button>
+            {view.hasImage && (
+              <button
+                type="button"
+                aria-label="Enlever la photo"
+                onClick={() =>
+                  deleteRecipeImage(view.id!)
+                    .then(() => onImage(false))
+                    .catch(() => toast.error("La photo n'a pas pu être enlevée."))
+                }
+                className="carre !bg-fond"
+              >
+                <Trash2 className="size-5" />
+              </button>
+            )}
+            <input ref={file} type="file" accept="image/*" className="hidden" onChange={pick} />
+          </div>
+        }
+        bottom={
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="min-h-12 self-center px-4 font-bold text-piste-texte"
+          >
+            Supprimer la recette
+          </button>
+        }
+      />
+      {asking && (
+        <Sheet title={`Supprimer « ${view.title} » ?`} onClose={() => setAsking(false)}>
+          <p className="px-1 pb-4 text-gris">Elle disparaîtra aussi de la semaine, pour vous deux.</p>
+          <div className="flex flex-col gap-2.5">
+            <button type="button" onClick={() => void onDelete()} className="bouton">
+              Supprimer
+            </button>
+            <button type="button" onClick={() => setAsking(false)} className="bouton-clair">
+              Garder
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** Réduit une photo de téléphone avant l'envoi (JPEG). */
+export async function shrink(file: File, max: number): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * k));
+  canvas.height = Math.max(1, Math.round(bitmap.height * k));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((ok, ko) =>
+    canvas.toBlob((b) => (b ? ok(b) : ko(new Error("image"))), "image/jpeg", 0.85),
   );
 }
