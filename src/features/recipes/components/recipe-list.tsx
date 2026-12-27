@@ -6,7 +6,8 @@ import { Heart, Plus, Search, X } from "lucide-react";
 import { norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
 import type { RecipeView } from "@/features/recipes/service";
-import { Page, recipeFacts, Segments, Visual } from "./common";
+import { DeleteSheet, Page, recipeFacts, Segments, Visual } from "./common";
+import { useLongPress } from "./use-long-press";
 
 type Filter = "tout" | "proteines" | "rapide" | "avance";
 const FILTERS: { id: Filter; name: string }[] = [
@@ -55,17 +56,22 @@ export function RecipeList({
   configured,
   onOpen,
   onAdd,
+  onDelete,
 }: {
   recipes: RecipeView[];
   loading: boolean;
   configured: boolean;
   onOpen: (id: string) => void;
   onAdd: () => void;
+  onDelete: (id: string) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<Filter>("tout");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [group, setGroup] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const press = useLongPress(setDeleting);
+  const target = recipes.find((r) => r.id === deleting);
 
   // Rangements proposés pendant la recherche : favoris, catégories puis tags.
   const groups = useMemo(() => {
@@ -199,8 +205,8 @@ export function RecipeList({
               <li key={r.id}>
                 <button
                   type="button"
-                  onClick={() => r.id && onOpen(r.id)}
-                  className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
+                  {...press(r.id!, () => onOpen(r.id!))}
+                  className="relative select-none [-webkit-touch-callout:none] flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
                 >
                   <Visual recipe={r} width={480} className="aspect-[173/124] w-full" />
                   {r.isFavorite && (
@@ -217,6 +223,17 @@ export function RecipeList({
             ))}
           </ul>
         ))}
+
+      {target && (
+        <DeleteSheet
+          title={target.title}
+          onClose={() => setDeleting(null)}
+          onDelete={async () => {
+            await onDelete(target.id!);
+            setDeleting(null);
+          }}
+        />
+      )}
     </Page>
   );
 }

@@ -75,6 +75,18 @@ export function RecipesApp() {
   const patch = (id: string, p: Partial<RecipeView>) =>
     setRecipes((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
+  async function removeRecipe(id: string): Promise<boolean> {
+    try {
+      await deleteRecipe(id);
+      setRecipes((l) => l.filter((r) => r.id !== id));
+      toast("Recette supprimée.");
+      return true;
+    } catch {
+      toast.error("La recette n'a pas pu être supprimée.");
+      return false;
+    }
+  }
+
   async function shop(labels: string[]): Promise<boolean> {
     if (labels.length === 0) return false;
     try {
@@ -176,14 +188,7 @@ export function RecipesApp() {
               setImages((v) => ({ ...v, [id]: Date.now() }));
             }}
             onDelete={async () => {
-              try {
-                await deleteRecipe(id);
-                setRecipes((l) => l.filter((r) => r.id !== id));
-                go({ tab: route.tab }, true);
-                toast("Recette supprimée.");
-              } catch {
-                toast.error("La recette n'a pas pu être supprimée.");
-              }
+              if (await removeRecipe(id)) go({ tab: route.tab }, true);
             }}
           />
         );
@@ -243,6 +248,7 @@ export function RecipesApp() {
           configured={configured}
           onOpen={(id) => go({ recipe: id })}
           onAdd={() => go({ screen: "ajouter" })}
+          onDelete={async (id) => void (await removeRecipe(id))}
         />
       );
   }

@@ -13,7 +13,7 @@ import {
   viewToDraft,
   type RecipeView,
 } from "@/features/recipes/service";
-import { BackButton, Page, Segments, Sheet, Visual } from "./common";
+import { BackButton, DeleteSheet, Page, Segments, Visual } from "./common";
 import { DictateButton } from "./dictate-button";
 
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -303,19 +303,7 @@ export function EditPage({
           </button>
         }
       />
-      {asking && (
-        <Sheet title={`Supprimer « ${view.title} » ?`} onClose={() => setAsking(false)}>
-          <p className="px-1 pb-4 text-gris">Elle disparaîtra aussi de la semaine, pour vous deux.</p>
-          <div className="flex flex-col gap-2.5">
-            <button type="button" onClick={() => void onDelete()} className="bouton">
-              Supprimer
-            </button>
-            <button type="button" onClick={() => setAsking(false)} className="bouton-clair">
-              Garder
-            </button>
-          </div>
-        </Sheet>
-      )}
+      {asking && <DeleteSheet title={view.title} onDelete={onDelete} onClose={() => setAsking(false)} />}
     </>
   );
 }
