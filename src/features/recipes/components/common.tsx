@@ -107,6 +107,8 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Fermer au fond seulement si l'appui y a commencé : sinon, relâcher un appui long fermerait tout.
+  const onBackdrop = useRef(false);
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
@@ -123,7 +125,12 @@ export function Sheet({
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onPointerDown={(e) => {
+        onBackdrop.current = e.target === ref.current;
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current && onBackdrop.current) onClose();
+      }}
       className="m-0 mx-auto mt-auto max-h-[88dvh] w-full max-w-xl animate-feuille overflow-hidden rounded-t-[28px] bg-fond p-0 text-encre backdrop:bg-black/45"
     >
       <div className="flex max-h-[88dvh] flex-col">
@@ -206,5 +213,39 @@ export function Stepper({
         +
       </button>
     </span>
+  );
+}
+
+/** Confirmation de suppression, commune à la liste (appui long) et à « Modifier ». */
+export function DeleteSheet({
+  title,
+  onDelete,
+  onClose,
+}: {
+  title: string;
+  onDelete: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title={`Supprimer « ${title} » ?`} onClose={onClose}>
+      <p className="px-1 pb-4 text-gris">Elle disparaîtra aussi de la semaine, pour vous deux.</p>
+      <div className="flex flex-col gap-2.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void onDelete().finally(() => setBusy(false));
+          }}
+          className="bouton"
+        >
+          Supprimer
+        </button>
+        <button type="button" onClick={onClose} className="bouton-clair">
+          Garder
+        </button>
+      </div>
+    </Sheet>
   );
 }
