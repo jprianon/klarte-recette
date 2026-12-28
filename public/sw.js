@@ -3,7 +3,7 @@
  * cache-first pour les assets statiques, et dernière copie connue des recettes, de
  * la semaine et des courses quand il n'y a pas de réseau (au magasin, en cuisine).
  */
-const CACHE = "klarte-recette-v4";
+const CACHE = "klarte-recette-v5";
 const APP_SHELL = ["/recettes", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
