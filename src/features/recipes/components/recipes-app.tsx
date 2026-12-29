@@ -5,13 +5,16 @@ import { CalendarDays, Loader2, ShoppingBasket, Soup, Timer as TimerIcon } from 
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { norm } from "@/features/recipes/quantities";
 import type { RecipeDraft } from "@/types";
+import { healthyById, healthyDraft, healthyId } from "@/features/healthy/healthy";
 import {
   addPlan,
   addShopping,
   attachImageFromUrl,
   createRecipe,
   deleteRecipe,
+  draftToView,
   fetchRecipes,
   recipeToView,
   toggleFavorite,
@@ -40,6 +43,13 @@ const TABS: { id: Tab; name: string; icon: typeof Soup }[] = [
   { id: "courses", name: "Courses", icon: ShoppingBasket },
 ];
 
+/** Une recette du carnet, ou une recette healthy proposée. */
+function findRecipe(recipes: RecipeView[], id: string | null): RecipeView | null {
+  const healthy = healthyById(id);
+  if (healthy) return { ...draftToView(healthyDraft(healthy)), id: healthyId(healthy) };
+  return recipes.find((r) => r.id === id) ?? null;
+}
+
 export function RecipesApp() {
   const { route, go, back } = useRoute();
   const [recipes, setRecipes] = useState<RecipeView[]>([]);
@@ -56,7 +66,7 @@ export function RecipesApp() {
     ...local,
     start: (t, seconds) => {
       local.start(t, seconds);
-      const r = recipes.find((x) => x.id === t.recipeId);
+      const r = findRecipe(recipes, t.recipeId);
       if (push.endpoint) {
         pushTimer(push.endpoint, {
           key: t.key,
@@ -96,7 +106,7 @@ export function RecipesApp() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  const view = useMemo(() => recipes.find((r) => r.id === route.recipe) ?? null, [recipes, route.recipe]);
+  const view = useMemo(() => findRecipe(recipes, route.recipe), [recipes, route.recipe]);
   const patch = (id: string, p: Partial<RecipeView>) =>
     setRecipes((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
@@ -110,6 +120,15 @@ export function RecipesApp() {
       toast.error("La recette n'a pas pu être supprimée.");
       return false;
     }
+  }
+
+  /** Met une recette healthy dans le carnet, une seule fois, et renvoie son identifiant. */
+  async function keep(healthy: RecipeDraft): Promise<string> {
+    const own = recipes.find((r) => norm(r.title) === norm(healthy.title));
+    if (own) return own.id!;
+    const created = await createRecipe(healthy, null, "manual");
+    setRecipes((l) => [recipeToView(created), ...l]);
+    return created.id;
   }
 
   async function shop(labels: string[]): Promise<boolean> {
@@ -190,6 +209,7 @@ export function RecipesApp() {
       );
     } else {
       const id = view.id!;
+      const healthy = healthyById(id);
       const count = servings[id] ?? view.servings ?? 1;
       if (route.screen === "cuisine" && view.steps.length > 0) {
         screen = (
@@ -240,6 +260,20 @@ export function RecipesApp() {
             servings={count}
             onServings={(n) => setServings((s) => ({ ...s, [id]: n }))}
             imageVersion={images[id] ?? 0}
+            onKeep={
+              healthy
+                ? async () => {
+                    try {
+                      const kept = await keep(healthyDraft(healthy));
+                      setServings((s) => ({ ...s, [kept]: count }));
+                      toast("Recette gardée.");
+                      go({ tab: route.tab, recipe: kept }, true);
+                    } catch {
+                      toast.error("La recette n'a pas pu être gardée.");
+                    }
+                  }
+                : undefined
+            }
             onBack={back}
             onCook={() => go({ tab: route.tab, recipe: id, screen: "cuisine" })}
             onEdit={() => go({ tab: route.tab, recipe: id, screen: "modifier" })}
@@ -254,8 +288,11 @@ export function RecipesApp() {
             onAddToShopping={(labels) => void shop(labels)}
             onPlan={async (date, slot) => {
               try {
-                await addPlan(date, { recipeId: id }, slot);
-                toast("Ajouté à la semaine.");
+                // La semaine a besoin d'une vraie fiche : une recette proposée est gardée au passage.
+                const recipeId = healthy ? await keep(healthyDraft(healthy)) : id;
+                await addPlan(date, { recipeId }, slot);
+                toast(healthy ? "Gardée et ajoutée à la semaine." : "Ajouté à la semaine.");
+                if (healthy) go({ tab: route.tab, recipe: recipeId }, true);
               } catch {
                 toast.error("L'ajout à la semaine n'a pas marché.");
               }
@@ -342,7 +379,7 @@ export function RecipesApp() {
               >
                 <TimerIcon className="size-5 flex-none" />
                 <span className="min-w-0 flex-1 truncate">
-                  {recipes.find((r) => r.id === t.recipeId)?.title ?? "Minuteur"}
+                  {findRecipe(recipes, t.recipeId)?.title ?? "Minuteur"}
                 </span>
                 <span className="text-[18px] font-extrabold tabular-nums">{done ? "Prêt !" : clock(t.end - timers.now)}</span>
               </button>

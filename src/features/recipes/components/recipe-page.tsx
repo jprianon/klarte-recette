@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarPlus, Check, Heart, Pencil, ShoppingBasket } from "lucide-react";
+import { BookmarkPlus, CalendarPlus, Check, Heart, Pencil, ShoppingBasket } from "lucide-react";
 
 import { cn, formatDuration } from "@/lib/utils";
 import {
@@ -23,6 +23,7 @@ export function RecipePage({
   servings,
   onServings,
   imageVersion,
+  onKeep,
   onBack,
   onCook,
   onEdit,
@@ -34,6 +35,8 @@ export function RecipePage({
   servings: number;
   onServings: (n: number) => void;
   imageVersion: number;
+  /** Recette proposée, pas encore dans le carnet : on la garde au lieu de la modifier. */
+  onKeep?: () => Promise<void>;
   onBack: () => void;
   onCook: () => void;
   onEdit: () => void;
@@ -43,6 +46,7 @@ export function RecipePage({
 }) {
   const [ready, setReady] = useState<Set<number>>(new Set());
   const [planning, setPlanning] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const factor = view.servings ? servings / view.servings : 1;
   const steps = useMemo(() => view.steps.map(toVisualStep), [view.steps]);
 
@@ -60,9 +64,24 @@ export function RecipePage({
       bleed
       footer={
         steps.length > 0 && (
-          <button type="button" onClick={onCook} className="bouton">
-            Cuisiner
-          </button>
+          <>
+            {onKeep && (
+              <button
+                type="button"
+                disabled={keeping}
+                onClick={() => {
+                  setKeeping(true);
+                  void onKeep().finally(() => setKeeping(false));
+                }}
+                className="bouton-clair !min-h-[56px] !bg-fond"
+              >
+                <BookmarkPlus className="size-5" /> Garder
+              </button>
+            )}
+            <button type="button" onClick={onCook} className="bouton">
+              Cuisiner
+            </button>
+          </>
         )
       }
     >
@@ -75,20 +94,22 @@ export function RecipePage({
         />
         <div className="absolute inset-x-4 top-[calc(env(safe-area-inset-top)+12px)] flex justify-between sm:inset-x-8 sm:top-8">
           <BackButton onClick={onBack} />
-          <span className="flex gap-2">
-            <button type="button" onClick={onEdit} aria-label="Modifier" className="carre">
-              <Pencil className="size-5" strokeWidth={2.25} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleFavorite}
-              aria-pressed={view.isFavorite}
-              aria-label="Favori"
-              className="carre"
-            >
-              <Heart className={cn("size-[22px]", view.isFavorite && "fill-piste text-piste")} strokeWidth={2.25} />
-            </button>
-          </span>
+          {!onKeep && (
+            <span className="flex gap-2">
+              <button type="button" onClick={onEdit} aria-label="Modifier" className="carre">
+                <Pencil className="size-5" strokeWidth={2.25} />
+              </button>
+              <button
+                type="button"
+                onClick={onToggleFavorite}
+                aria-pressed={view.isFavorite}
+                aria-label="Favori"
+                className="carre"
+              >
+                <Heart className={cn("size-[22px]", view.isFavorite && "fill-piste text-piste")} strokeWidth={2.25} />
+              </button>
+            </span>
+          )}
         </div>
       </div>
 

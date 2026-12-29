@@ -6,6 +6,7 @@ import { Heart, Plus, Search, X } from "lucide-react";
 import { norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
 import type { RecipeView } from "@/features/recipes/service";
+import { HealthyToday } from "./healthy-today";
 import { DeleteSheet, Page, recipeFacts, Segments, Visual } from "./common";
 import { useLongPress } from "./use-long-press";
 
@@ -102,6 +103,7 @@ export function RecipeList({
   }, [recipes, filter, query, group]);
 
   const suggest = searching && !query.trim();
+  const home = !searching && !query.trim() && !group && filter === "tout";
 
   return (
     <Page wide>
@@ -145,6 +147,13 @@ export function RecipeList({
           </button>
         )}
       </div>
+
+      {home && !loading && (
+        <>
+          <HealthyToday recipes={recipes} onOpen={onOpen} />
+          <h2 className="sous-titre px-1 pt-1">Tes recettes</h2>
+        </>
+      )}
 
       {suggest ? (
         <div className="flex flex-wrap gap-2">

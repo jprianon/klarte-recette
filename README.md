@@ -3,6 +3,7 @@
 Nos recettes, la semaine et les courses. PWA partagée à deux, sur `vie.klarte.re`.
 
 - **Recettes** : grandes cartes (photo, sinon plat dessiné), filtres Protéines / 15 min / À l'avance, recherche par plat, ingrédient, catégorie ou tag.
+- **Healthy aujourd'hui** : trois recettes par jour (petit-déj, midi, soir) en haut de la liste, à cuisiner directement, à garder ou à mettre dans la semaine.
 - **Fiche** : ingrédients dessinés, quantités selon le nombre de personnes, étapes avec le matériel et la température convertie pour le petit four (chaleur tournante, 220 °C max).
 - **Cuisiner** : une étape à la fois, avec ses quantités et ses minuteurs.
 - **Semaine** : repas du midi et du soir, puis liste de courses en un appui.
@@ -20,6 +21,7 @@ Next.js 15 (App Router), React 19, Tailwind, Postgres 16. Aucune migration à la
 | `src/features/recipes/quantities.ts` | quantités, fusion et rayons des courses, durées, ingrédients par étape |
 | `src/features/recipes/kitchen.ts` | matériel reconnu dans une étape, profil du four |
 | `src/features/recipes/ai-provider.ts` | Claude, puis Ollama |
+| `src/features/healthy/` | recettes healthy du jour : ajouter une recette = une entrée dans `catalogue.ts` |
 | `src/features/reminders/` | rappels (jours, heures, textes) et idées de repas |
 | `src/lib/notifications.ts`, `web-push.ts` | horloge et envoi des notifications, sans service tiers ni clé à configurer |
 | `src/features/recipes/components/dish-art.tsx` | plats dessinés : ajouter un type = une règle et un dessin |
