@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { cn } from "@/lib/utils";
-import { ingredientLine, neverBought, parseIngredientLine, scaleQty } from "@/features/recipes/quantities";
 import {
   addPlan,
   deletePlan,
@@ -14,9 +12,8 @@ import {
   type RecipeView,
   type Slot,
 } from "@/features/recipes/service";
-import { starter } from "@/features/reminders/ideas";
 import { COOKING_DAYS } from "@/features/reminders/reminders";
-import { Page, recipeFacts, Segments, Sheet, Stepper, Visual, type Look } from "./common";
+import { Page, recipeFacts, Segments, Sheet, Visual } from "./common";
 import { matches } from "./recipe-list";
 import { addDays, dayName, startOfWeek, weekRange, ymd } from "./week-dates";
 
@@ -28,7 +25,6 @@ export function WeekView({
   week,
   onWeek,
   onOpen,
-  onAddToShopping,
   onIdeas,
   onReminders,
 }: {
@@ -37,7 +33,6 @@ export function WeekView({
   week: number;
   onWeek: (n: number) => void;
   onOpen: (id: string) => void;
-  onAddToShopping: (labels: string[]) => Promise<boolean>;
   onIdeas: (day: string) => void;
   onReminders: () => void;
 }) {
@@ -46,7 +41,6 @@ export function WeekView({
   const [meals, setMeals] = useState<PlanMeal[] | null>(null);
   const [skips, setSkips] = useState<{ date: string; slot: Slot }[]>([]);
   const [picking, setPicking] = useState<{ date: string; slot: Slot; free: boolean } | null>(null);
-  const [listing, setListing] = useState(false);
   const [showPast, setShowPast] = useState(false);
 
   const load = useCallback(
@@ -76,7 +70,6 @@ export function WeekView({
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const past = days.filter((d) => ymd(d) < today);
   const hidePast = week === 0 && past.length > 0 && !showPast;
-  const upcoming = (meals ?? []).filter((m) => week !== 0 || m.date >= today);
 
   async function add(recipeId: string) {
     if (!picking) return;
@@ -229,12 +222,6 @@ export function WeekView({
         );
       })}
 
-      {upcoming.length > 0 && (
-        <button type="button" onClick={() => setListing(true)} className="bouton">
-          Faire la liste de courses
-        </button>
-      )}
-
       {picking && (
         <PickSheet
           recipes={recipes}
@@ -243,16 +230,6 @@ export function WeekView({
           onSlot={(slot) => setPicking({ ...picking, slot })}
           onPick={add}
           onClose={() => setPicking(null)}
-        />
-      )}
-      {listing && (
-        <ListSheet
-          meals={upcoming}
-          byId={byId}
-          onClose={() => setListing(false)}
-          onAdd={async (labels) => {
-            if (await onAddToShopping(labels)) setListing(false);
-          }}
         />
       )}
     </Page>
@@ -324,92 +301,6 @@ function PickSheet({
           {shown.length === 0 && <li className="px-1 py-4 text-gris">Aucune recette trouvée.</li>}
         </ul>
       </div>
-    </Sheet>
-  );
-}
-
-/** Combien de fois on cuisine chaque plat : un plat prévu deux fois peut être un reste. */
-function ListSheet({
-  meals,
-  byId,
-  onClose,
-  onAdd,
-}: {
-  meals: PlanMeal[];
-  byId: Map<string | null, RecipeView>;
-  onClose: () => void;
-  onAdd: (labels: string[]) => Promise<void>;
-}) {
-  // Une recette, ou un plat simple proposé par l'appli. Un plat écrit à la main n'a pas d'ingrédients.
-  const dishes = useMemo(() => {
-    const m = new Map<string, { title: string; planned: number; look: Look; lines: (n: number) => string[] }>();
-    for (const x of meals) {
-      const r = x.recipeId ? byId.get(x.recipeId) : undefined;
-      const s = r ? undefined : starter(x.title);
-      const key = r?.id ?? x.title;
-      const cur = m.get(key);
-      if (cur) cur.planned += 1;
-      else if (r || s) {
-        m.set(key, {
-          title: r?.title ?? x.title,
-          planned: 1,
-          look: r ?? { id: null, title: x.title, categoryName: null, tags: [], hasImage: false },
-          lines: (n) =>
-            (r ? r.ingredients : s!.ingredients.map(parseIngredientLine))
-              .filter((i) => !neverBought(i.item))
-              .map((i) => ingredientLine({ ...i, qty: scaleQty(i.qty, n) })),
-        });
-      }
-    }
-    return [...m.entries()];
-  }, [meals, byId]);
-  const [times, setTimes] = useState<Record<string, number>>(() => Object.fromEntries(dishes.map(([id]) => [id, 1])));
-  const [busy, setBusy] = useState(false);
-
-  const labels = dishes.flatMap(([id, d]) => (times[id] ? d.lines(times[id]!) : []));
-
-  return (
-    <Sheet
-      title="Liste de courses"
-      onClose={onClose}
-      footer={
-        <button
-          type="button"
-          disabled={busy || labels.length === 0}
-          onClick={() => {
-            setBusy(true);
-            void onAdd(labels).finally(() => setBusy(false));
-          }}
-          className="bouton"
-        >
-          Ajouter {labels.length} ingrédients
-        </button>
-      }
-    >
-      <p className="px-1 pb-3 text-gris">Combien de fois tu cuisines chaque plat ?</p>
-      <ul className="flex flex-col gap-2">
-        {dishes.map(([id, { title, planned, look }]) => {
-          const n = times[id] ?? 0;
-          return (
-            <li key={id} className="flex items-center gap-3 rounded-[20px] bg-white p-2">
-              <Visual recipe={look} width={160} className="size-14 flex-none rounded-[14px]" />
-              <span className={cn("min-w-0 flex-1", n === 0 && "opacity-50")}>
-                <span className="line-clamp-2 font-bold leading-5">{title}</span>
-                <span className="text-[13px] leading-[17px] text-gris">
-                  {n === 0 ? "pas de courses" : `${n} fois`}
-                  {planned > 1 && `, prévu ${planned} fois`}
-                </span>
-              </span>
-              <Stepper
-                value={n}
-                onChange={(v) => setTimes((t) => ({ ...t, [id]: v }))}
-                less={`Cuisiner ${title} une fois de moins`}
-                more={`Cuisiner ${title} une fois de plus`}
-              />
-            </li>
-          );
-        })}
-      </ul>
     </Sheet>
   );
 }

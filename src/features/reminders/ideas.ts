@@ -25,7 +25,6 @@ export const STARTERS: StarterIdea[] = [
   { title: "Boulettes de bœuf, semoule, courgettes", note: "30 min", slots: ["soir"], ingredients: ["300 g bœuf haché", "150 g semoule", "2 courgettes", "1 oignon"] },
   { title: "Dahl de lentilles corail, riz", note: "30 min, se réchauffe bien", slots: ["midi", "soir"], ingredients: ["200 g lentilles corail", "400 ml lait de coco", "1 oignon", "1 c. à s. curry", "150 g riz"] },
 ];
-export const starter = (title: string) => STARTERS.find((s) => s.title === title);
 
 export type Idea = { kind: "recipe"; recipe: RecipeView } | { kind: "starter"; starter: StarterIdea };
 export const ideaTitle = (i: Idea) => (i.kind === "recipe" ? i.recipe.title : i.starter.title);

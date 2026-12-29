@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Loader2, ShoppingBasket, Soup, Timer as TimerIcon } from "lucide-react";
+import { CalendarDays, Loader2, Soup, Timer as TimerIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -10,7 +10,6 @@ import type { RecipeDraft } from "@/types";
 import { healthyById, healthyDraft, healthyId } from "@/features/healthy/healthy";
 import {
   addPlan,
-  addShopping,
   attachImageFromUrl,
   createRecipe,
   deleteRecipe,
@@ -29,7 +28,6 @@ import { IdeasPage } from "./ideas-page";
 import { RecipeList } from "./recipe-list";
 import { RecipePage } from "./recipe-page";
 import { RemindersPage } from "./reminders-page";
-import { ShoppingPage } from "./shopping-page";
 import { cancelPushTimer, pushTimer, usePush } from "./use-push";
 import { useImport } from "./use-import";
 import { useRoute, type Tab } from "./use-route";
@@ -40,7 +38,6 @@ import { WeekView } from "./week-view";
 const TABS: { id: Tab; name: string; icon: typeof Soup }[] = [
   { id: "recettes", name: "Recettes", icon: Soup },
   { id: "semaine", name: "Semaine", icon: CalendarDays },
-  { id: "courses", name: "Courses", icon: ShoppingBasket },
 ];
 
 /** Une recette du carnet, ou une recette healthy proposée. */
@@ -131,20 +128,6 @@ export function RecipesApp() {
     return created.id;
   }
 
-  async function shop(labels: string[]): Promise<boolean> {
-    if (labels.length === 0) return false;
-    try {
-      await addShopping(labels);
-      toast(`${labels.length} ${labels.length > 1 ? "ingrédients ajoutés" : "ingrédient ajouté"}.`, {
-        action: { label: "Voir", onClick: () => go({ tab: "courses" }) },
-      });
-      return true;
-    } catch {
-      toast.error("L'ajout aux courses n'a pas marché.");
-      return false;
-    }
-  }
-
   const running = timers.timers.filter(
     (t) => !(route.screen === "cuisine" && route.recipe === t.recipeId && (steps[t.recipeId] ?? 0) === t.step),
   );
@@ -188,7 +171,6 @@ export function RecipesApp() {
         loading={loading}
         onBack={back}
         onOpen={(id) => go({ tab: route.tab, recipe: id })}
-        onAddToShopping={shop}
       />
     );
   } else if (route.recipe) {
@@ -285,7 +267,6 @@ export function RecipesApp() {
                 toast.error("Le favori n'a pas pu être enregistré.");
               });
             }}
-            onAddToShopping={(labels) => void shop(labels)}
             onPlan={async (date, slot) => {
               try {
                 // La semaine a besoin d'une vraie fiche : une recette proposée est gardée au passage.
@@ -312,14 +293,7 @@ export function RecipesApp() {
           onIdeas={(day) => go({ tab: "semaine", screen: "idees", day })}
           onReminders={() => go({ tab: "semaine", screen: "rappels" })}
           onOpen={(id) => go({ tab: "semaine", recipe: id })}
-          onAddToShopping={async (labels) => {
-            const ok = await shop(labels);
-            if (ok) go({ tab: "courses" });
-            return ok;
-          }}
         />
-      ) : route.tab === "courses" ? (
-        <ShoppingPage />
       ) : (
         <RecipeList
           recipes={recipes}
@@ -393,7 +367,7 @@ export function RecipesApp() {
           aria-label="Navigation"
           className="fixed inset-x-0 bottom-0 z-10 border-t border-filet bg-white pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="mx-auto grid max-w-xl grid-cols-3 px-2 pb-1.5 pt-1.5">
+          <div className="mx-auto grid max-w-xl grid-cols-2 px-2 pb-1.5 pt-1.5">
             {TABS.map(({ id, name, icon: Icon }) => {
               const on = route.tab === id;
               return (

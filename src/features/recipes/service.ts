@@ -119,49 +119,6 @@ export async function deleteRecipeImage(id: string): Promise<void> {
   if (!res.ok) throw new Error("delete_image_failed");
 }
 
-/* ── Liste de courses ────────────────────────────────────────────────────── */
-
-export interface ShoppingItem {
-  id: string;
-  label: string;
-  checked: boolean;
-}
-
-export async function fetchShopping(): Promise<{ configured: boolean; items: ShoppingItem[] }> {
-  const res = await fetch("/api/shopping", { cache: "no-store" });
-  if (!res.ok) throw new Error("shopping_failed");
-  const data = await res.json();
-  return { configured: Boolean(data.configured), items: (data.items ?? []) as ShoppingItem[] };
-}
-
-export async function addShopping(labels: string[]): Promise<void> {
-  const res = await fetch("/api/shopping", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ labels }),
-  });
-  if (!res.ok) throw new Error("add_shopping_failed");
-}
-
-export async function setShoppingChecked(id: string, checked: boolean): Promise<void> {
-  const res = await fetch(`/api/shopping/${id}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ checked }),
-  });
-  if (!res.ok) throw new Error("shopping_check_failed");
-}
-
-export async function deleteShopping(id: string): Promise<void> {
-  const res = await fetch(`/api/shopping/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("shopping_delete_failed");
-}
-
-export async function clearShopping(onlyChecked: boolean): Promise<void> {
-  const res = await fetch(`/api/shopping${onlyChecked ? "?checked=1" : ""}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("shopping_clear_failed");
-}
-
 /** Erreur d'appel IA/OCR portant le code HTTP (503 = IA non configurée). */
 export class RecipeAiError extends Error {
   status: number;
