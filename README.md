@@ -1,13 +1,12 @@
 # Klarte Recette
 
-Nos recettes, la semaine et les courses. PWA partagée à deux, sur `vie.klarte.re`.
+Nos recettes et la semaine. PWA partagée à deux, sur `vie.klarte.re`.
 
 - **Recettes** : grandes cartes (photo, sinon plat dessiné), filtres Protéines / 15 min / À l'avance, recherche par plat, ingrédient, catégorie ou tag.
 - **Healthy aujourd'hui** : trois recettes par jour (petit-déj, midi, soir) en haut de la liste, à cuisiner directement, à garder ou à mettre dans la semaine.
 - **Fiche** : ingrédients dessinés, quantités selon le nombre de personnes, étapes avec le matériel et la température convertie pour le petit four (chaleur tournante, 220 °C max).
 - **Cuisiner** : une étape à la fois, avec ses quantités et ses minuteurs.
-- **Semaine** : repas du midi et du soir, puis liste de courses en un appui.
-- **Courses** : par rayon, les mêmes articles s'additionnent, les coches marchent sans réseau.
+- **Semaine** : repas du midi et du soir.
 - **Rappels** : notifications selon ce qui est déjà choisi (lundi, mardi, jeudi à 20 h, vendredi à 16 h 30), fin de minuteur, recette partagée prête. Chaque téléphone a ses réglages.
 - **Idées** : trois plats par repas, tirés du carnet puis de plats simples.
 - **Ajouter** : lien, photo, texte ou dictée, mis en fiche par Claude (Ollama en secours). Partage direct depuis l'iPhone : [docs/raccourci-ios.md](docs/raccourci-ios.md).

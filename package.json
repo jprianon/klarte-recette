@@ -2,7 +2,7 @@
   "name": "klarte-recette",
   "version": "0.1.0",
   "private": true,
-  "description": "Klarte Recette : recettes, semaine et courses, partagées à deux.",
+  "description": "Klarte Recette : recettes et semaine, partagées à deux.",
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3031",

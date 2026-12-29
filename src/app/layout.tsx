@@ -16,7 +16,7 @@ const archivo = localFont({
 
 export const metadata: Metadata = {
   title: "Klarte Recette",
-  description: "Nos recettes, la semaine et les courses.",
+  description: "Nos recettes et la semaine.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

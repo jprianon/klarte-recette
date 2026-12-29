@@ -1,9 +1,9 @@
 /* Service worker de Klarte Recette.
  * Stratégie : network-first pour la navigation (toujours le contenu frais),
- * cache-first pour les assets statiques, et dernière copie connue des recettes, de
- * la semaine et des courses quand il n'y a pas de réseau (au magasin, en cuisine).
+ * cache-first pour les assets statiques, et dernière copie connue des recettes et de
+ * la semaine quand il n'y a pas de réseau (en cuisine).
  */
-const CACHE = "klarte-recette-v5";
+const CACHE = "klarte-recette-v6";
 const APP_SHELL = ["/recettes", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -81,7 +81,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Données et photos → réseau d'abord, dernière copie connue sinon
-  if (/^\/api\/(recipes|plan|shopping)(\/|$)/.test(url.pathname)) {
+  if (/^\/api\/(recipes|plan)(\/|$)/.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((res) => {

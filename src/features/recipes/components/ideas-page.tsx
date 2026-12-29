@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PencilLine, RefreshCw, ShoppingBasket, X } from "lucide-react";
+import { PencilLine, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { ingredientLine, neverBought, norm } from "@/features/recipes/quantities";
+import { norm } from "@/features/recipes/quantities";
 import { addPlan, deletePlan, fetchPlan, setSkip, type Plan, type PlanMeal, type RecipeView } from "@/features/recipes/service";
-import { ideasFor, ideaTitle, starter, type Idea } from "@/features/reminders/ideas";
+import { ideasFor, ideaTitle, type Idea } from "@/features/reminders/ideas";
 import { slotsFor, type Slot } from "@/features/reminders/reminders";
 import { BackButton, Page, recipeFacts, Sheet, Visual } from "./common";
 import { addDays, dayName, ymd } from "./week-dates";
@@ -21,14 +21,12 @@ export function IdeasPage({
   loading,
   onBack,
   onOpen,
-  onAddToShopping,
 }: {
   day: string;
   recipes: RecipeView[];
   loading: boolean;
   onBack: () => void;
   onOpen: (id: string) => void;
-  onAddToShopping: (labels: string[]) => Promise<boolean>;
 }) {
   const date = useMemo(() => new Date(`${day}T12:00:00`), [day]);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -62,12 +60,6 @@ export function IdeasPage({
   const meals = plan?.meals.filter((m) => m.date === day) ?? [];
   const avoid = useMemo(() => new Set((plan?.meals ?? []).map((m) => norm(m.title))), [plan]);
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
-  const labels = meals.flatMap((m) => {
-    const r = m.recipeId ? byId.get(m.recipeId) : undefined;
-    if (r) return r.ingredients.filter((i) => !neverBought(i.item)).map(ingredientLine);
-    return starter(m.title)?.ingredients ?? [];
-  });
-
   const choose = (slot: Slot, idea: Idea) =>
     act(() => addPlan(day, idea.kind === "recipe" ? { recipeId: idea.recipe.id! } : { label: idea.starter.title }, slot));
 
@@ -81,23 +73,7 @@ export function IdeasPage({
   };
 
   return (
-    <Page
-      footer={
-        labels.length > 0 && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void onAddToShopping(labels).finally(() => setBusy(false));
-            }}
-            className="bouton"
-          >
-            <ShoppingBasket className="size-5" /> Mettre dans les courses
-          </button>
-        )
-      }
-    >
+    <Page>
       <BackButton onClick={onBack} />
       <div className="px-1">
         <h1 className="titre first-letter:uppercase">{dayName(date)}</h1>

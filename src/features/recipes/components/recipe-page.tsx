@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookmarkPlus, CalendarPlus, Check, Heart, Pencil, ShoppingBasket } from "lucide-react";
+import { BookmarkPlus, CalendarPlus, Check, Heart, Pencil } from "lucide-react";
 
 import { cn, formatDuration } from "@/lib/utils";
 import {
@@ -11,7 +11,7 @@ import {
   toVisualStep,
   type VisualStep,
 } from "@/features/recipes/kitchen";
-import { ingredientLine, itemName, measure, neverBought, scaleQty } from "@/features/recipes/quantities";
+import { itemName, measure } from "@/features/recipes/quantities";
 import type { RecipeView, Slot } from "@/features/recipes/service";
 import { BackButton, Page, Sheet, Stepper, Visual } from "./common";
 import { IngredientArt } from "./ingredient-art";
@@ -28,7 +28,6 @@ export function RecipePage({
   onCook,
   onEdit,
   onToggleFavorite,
-  onAddToShopping,
   onPlan,
 }: {
   view: RecipeView;
@@ -41,7 +40,6 @@ export function RecipePage({
   onCook: () => void;
   onEdit: () => void;
   onToggleFavorite: () => void;
-  onAddToShopping: (labels: string[]) => void;
   onPlan: (date: string, slot: Slot) => Promise<void>;
 }) {
   const [ready, setReady] = useState<Set<number>>(new Set());
@@ -132,25 +130,9 @@ export function RecipePage({
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={() => setPlanning(true)} className="bouton-clair">
-            <CalendarPlus className="size-5" /> Semaine
-          </button>
-          <button
-            type="button"
-            disabled={view.ingredients.length === 0}
-            onClick={() =>
-              onAddToShopping(
-                view.ingredients
-                  .filter((i, n) => !ready.has(n) && !neverBought(i.item))
-                  .map((i) => ingredientLine({ ...i, qty: scaleQty(i.qty, factor) })),
-              )
-            }
-            className="bouton-clair"
-          >
-            <ShoppingBasket className="size-5" /> Courses
-          </button>
-        </div>
+        <button type="button" onClick={() => setPlanning(true)} className="bouton-clair">
+          <CalendarPlus className="size-5" /> Semaine
+        </button>
 
         {view.ingredients.length > 0 && (
           <>

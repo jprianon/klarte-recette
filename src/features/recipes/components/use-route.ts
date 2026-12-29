@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 
-export type Tab = "recettes" | "semaine" | "courses";
+export type Tab = "recettes" | "semaine";
 export type Screen = "cuisine" | "modifier" | "ajouter" | "idees" | "rappels";
 const SCREENS: Screen[] = ["cuisine", "modifier", "ajouter", "idees", "rappels"];
 
@@ -30,7 +30,7 @@ function parse(params: URLSearchParams | ReturnType<typeof useSearchParams>): Ro
   const screen = params.get("ecran") as Screen | null;
   const day = params.get("jour");
   return {
-    tab: tab === "semaine" || tab === "courses" ? tab : "recettes",
+    tab: tab === "semaine" ? tab : "recettes",
     recipe: params.get("recipe"),
     screen: screen && SCREENS.includes(screen) ? screen : null,
     day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null,
