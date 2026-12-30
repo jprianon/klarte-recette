@@ -170,7 +170,7 @@ export function Segments<T extends string>({
       role="group"
       aria-label={label}
       className="grid flex-none gap-1 rounded-[14px] bg-vide p-1"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(min-content, 1fr))` }}
     >
       {options.map((o) => (
         <button

@@ -5,24 +5,32 @@ import { Heart, Plus, Search, X } from "lucide-react";
 
 import { norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
-import type { RecipeView } from "@/features/recipes/service";
+import { draftToView, type RecipeView } from "@/features/recipes/service";
+import { HEALTHY } from "@/features/healthy/catalogue";
+import { healthyDraft, healthyId } from "@/features/healthy/healthy";
 import { HealthyToday } from "./healthy-today";
 import { DeleteSheet, Page, recipeFacts, Segments, Visual } from "./common";
 import { useLongPress } from "./use-long-press";
 
-type Filter = "tout" | "proteines" | "rapide" | "avance";
+type Filter = "tout" | "proteines" | "glucides" | "rapide" | "avance";
 const FILTERS: { id: Filter; name: string }[] = [
   { id: "tout", name: "Tout" },
   { id: "proteines", name: "Protéines" },
+  { id: "glucides", name: "Glucides" },
   { id: "rapide", name: "15 min" },
   { id: "avance", name: "À l'avance" },
 ];
 export const PROTEIN_MIN = 20;
+export const CARBS_MIN = 50;
+
+/** Glucides par personne ; null si la fiche ne permet pas de le savoir. */
+const carbs = (r: RecipeView) => (r.servings != null ? perServing(r.carbsG, r.servings) : null);
 
 function passes(r: RecipeView, f: Filter): boolean {
   if (f === "proteines") {
     return r.servings != null && (perServing(r.proteinG, r.servings) ?? 0) >= PROTEIN_MIN;
   }
+  if (f === "glucides") return (carbs(r) ?? 0) >= CARBS_MIN;
   if (f === "rapide") return r.totalMinutes != null && r.totalMinutes > 0 && r.totalMinutes <= 15;
   if (f === "avance") {
     return (
@@ -37,6 +45,7 @@ function passes(r: RecipeView, f: Filter): boolean {
 const EMPTY: Record<Filter, string> = {
   tout: "Aucune recette trouvée.",
   proteines: `Aucune recette à ${PROTEIN_MIN} g de protéines par personne. Vérifie les portions et les protéines dans « Modifier ».`,
+  glucides: `Aucune recette à ${CARBS_MIN} g de glucides par personne. Vérifie les portions et les glucides dans « Modifier ».`,
   rapide: "Aucune recette de 15 minutes ou moins.",
   avance: "Aucune recette à préparer à l'avance.",
 };
@@ -99,7 +108,21 @@ export function RecipeList({
         : [r.categoryName, ...r.tags].some((t) => t && norm(t) === norm(group)));
     return recipes
       .filter((r) => passes(r, filter) && inGroup(r) && (!query.trim() || matches(r, query)))
-      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
+      .sort((a, b) =>
+        filter === "glucides"
+          ? (carbs(b) ?? 0) - (carbs(a) ?? 0)
+          : Number(b.isFavorite) - Number(a.isFavorite),
+      );
+  }, [recipes, filter, query, group]);
+
+  // Onglet Glucides : complété par les recettes de l'appli pas encore dans le carnet.
+  const ideas = useMemo(() => {
+    if (filter !== "glucides" || group) return [];
+    const own = new Set(recipes.map((r) => norm(r.title)));
+    return HEALTHY.filter((h) => !own.has(norm(h.title)))
+      .map((h) => ({ id: healthyId(h), view: draftToView(healthyDraft(h)) }))
+      .filter(({ view }) => passes(view, filter) && (!query.trim() || matches(view, query)))
+      .sort((a, b) => (carbs(b.view) ?? 0) - (carbs(a.view) ?? 0));
   }, [recipes, filter, query, group]);
 
   const suggest = searching && !query.trim();
@@ -225,13 +248,38 @@ export function RecipeList({
                   )}
                   <span className="flex flex-col gap-0.5 px-3 pb-3 pt-2.5">
                     <span className="line-clamp-2 text-[15px] font-bold leading-[19px] [overflow-wrap:anywhere]">{r.title}</span>
-                    <span className="text-[13px] leading-[17px] text-gris">{recipeFacts(r)}</span>
+                    <span className="text-[13px] leading-[17px] text-gris">
+                      {filter === "glucides" ? `${carbs(r)} g de glucides` : recipeFacts(r)}
+                    </span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         ))}
+
+      {!suggest && !loading && ideas.length > 0 && (
+        <>
+          <h2 className="sous-titre px-1 pt-1">À essayer</h2>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4">
+            {ideas.map(({ id, view }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(id)}
+                  className="flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
+                >
+                  <Visual recipe={view} width={480} className="aspect-[173/124] w-full" />
+                  <span className="flex flex-col gap-0.5 px-3 pb-3 pt-2.5">
+                    <span className="line-clamp-2 text-[15px] font-bold leading-[19px]">{view.title}</span>
+                    <span className="text-[13px] leading-[17px] text-gris">{carbs(view)} g de glucides</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {target && (
         <DeleteSheet
