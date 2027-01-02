@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Heart, Plus, Search, X } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { isChicken, norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
 import { draftToView, type RecipeView } from "@/features/recipes/service";
@@ -140,7 +141,8 @@ export function RecipeList({
   }, [recipes, filter, query, group]);
 
   const suggest = searching && !query.trim();
-  const home = !searching && !query.trim() && !group && filter === "tout";
+  // Le haut de l'écran ne dépend pas du filtre : toucher un filtre ne change que la liste.
+  const home = !searching && !query.trim() && !group;
 
   return (
     <Page wide>
@@ -213,76 +215,79 @@ export function RecipeList({
         <Segments label="Filtrer" wrap options={FILTERS} value={filter} onChange={onFilter} />
       )}
 
-      {filter === "occasions" && !suggest && recipes.length > 0 && (
-        <button type="button" onClick={() => setSorting(true)} className="bouton-clair">
-          Choisir les recettes
-        </button>
-      )}
+      {/* Hauteur minimale : une liste courte ne fait pas remonter la page sous le doigt. */}
+      <div className={cn("flex flex-col gap-3.5", home && "min-h-dvh")}>
+        {filter === "occasions" && !suggest && recipes.length > 0 && (
+          <button type="button" onClick={() => setSorting(true)} className="bouton-clair">
+            Choisir les recettes
+          </button>
+        )}
 
-      {group && !suggest && (
-        <button
-          type="button"
-          onClick={() => setGroup(null)}
-          aria-label={`Retirer le filtre ${group}`}
-          className="flex h-11 items-center gap-2 self-start rounded-[14px] bg-encre pl-4 pr-3 text-[15px] font-bold text-white"
-        >
-          {group}
-          <X className="size-4" strokeWidth={3} />
-        </button>
-      )}
+        {group && !suggest && (
+          <button
+            type="button"
+            onClick={() => setGroup(null)}
+            aria-label={`Retirer le filtre ${group}`}
+            className="flex h-11 items-center gap-2 self-start rounded-[14px] bg-encre pl-4 pr-3 text-[15px] font-bold text-white"
+          >
+            {group}
+            <X className="size-4" strokeWidth={3} />
+          </button>
+        )}
 
-      {!suggest &&
-        (loading && recipes.length === 0 ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4" aria-label="Chargement">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="aspect-[173/186] animate-pulse rounded-[22px] bg-white" />
-            ))}
-          </div>
-        ) : recipes.length === 0 ? (
-          <div className="carte flex flex-col gap-4 p-5">
-            <p className="text-[17px] font-bold">
-              {configured ? "Aucune recette pour l'instant." : "Les recettes sont injoignables."}
-            </p>
-            {configured && (
-              <button type="button" onClick={onAdd} className="bouton">
-                Ajouter une recette
-              </button>
-            )}
-          </div>
-        ) : shown.length === 0 ? (
-          <p className="px-1 py-6 text-gris">{home ? "Toutes tes recettes sont dans Occasions." : query.trim() || group ? EMPTY.tout : EMPTY[filter]}</p>
-        ) : (
-          <RecipeGrid
-            recipes={shown}
-            facts={filter === "glucides" ? (r) => `${carbs(r)} g de glucides` : undefined}
-            onOpen={onOpen}
-            onDelete={onDelete}
-            onOccasional={onOccasional}
-          />
-        ))}
-
-      {!suggest && !loading && ideas.length > 0 && (
-        <>
-          <h2 className="sous-titre px-1 pt-1">À essayer</h2>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4">
-            {ideas.map(({ id, view }) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(id)}
-                  className="flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
-                >
-                  <Visual recipe={view} width={480} className="aspect-[173/124] w-full" />
-                  <span className="flex flex-col gap-0.5 px-3 pb-3 pt-2.5">
-                    <span className="line-clamp-2 text-[15px] font-bold leading-[19px]">{view.title}</span>
-                    <span className="text-[13px] leading-[17px] text-gris">{carbs(view)} g de glucides</span>
-                  </span>
+        {!suggest &&
+          (loading && recipes.length === 0 ? (
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4" aria-label="Chargement">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="aspect-[173/186] animate-pulse rounded-[22px] bg-white" />
+              ))}
+            </div>
+          ) : recipes.length === 0 ? (
+            <div className="carte flex flex-col gap-4 p-5">
+              <p className="text-[17px] font-bold">
+                {configured ? "Aucune recette pour l'instant." : "Les recettes sont injoignables."}
+              </p>
+              {configured && (
+                <button type="button" onClick={onAdd} className="bouton">
+                  Ajouter une recette
                 </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+              )}
+            </div>
+          ) : shown.length === 0 ? (
+            <p className="px-1 py-6 text-gris">{home && filter === "tout" ? "Toutes tes recettes sont dans Occasions." : query.trim() || group ? EMPTY.tout : EMPTY[filter]}</p>
+          ) : (
+            <RecipeGrid
+              recipes={shown}
+              facts={filter === "glucides" ? (r) => `${carbs(r)} g de glucides` : undefined}
+              onOpen={onOpen}
+              onDelete={onDelete}
+              onOccasional={onOccasional}
+            />
+          ))}
+
+        {!suggest && !loading && ideas.length > 0 && (
+          <>
+            <h2 className="sous-titre px-1 pt-1">À essayer</h2>
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4">
+              {ideas.map(({ id, view }) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(id)}
+                    className="flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
+                  >
+                    <Visual recipe={view} width={480} className="aspect-[173/124] w-full" />
+                    <span className="flex flex-col gap-0.5 px-3 pb-3 pt-2.5">
+                      <span className="line-clamp-2 text-[15px] font-bold leading-[19px]">{view.title}</span>
+                      <span className="text-[13px] leading-[17px] text-gris">{carbs(view)} g de glucides</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
 
       {sorting && (
         <OccasionsSheet recipes={recipes} onClose={() => setSorting(false)} onOccasional={onOccasional} />
