@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookmarkPlus, CalendarPlus, Check, Heart, Pencil } from "lucide-react";
+import { BookmarkPlus, CalendarPlus, Check, Heart, PartyPopper, Pencil } from "lucide-react";
 
 import { cn, formatDuration } from "@/lib/utils";
 import {
@@ -28,6 +28,7 @@ export function RecipePage({
   onCook,
   onEdit,
   onToggleFavorite,
+  onToggleOccasional,
   onPlan,
 }: {
   view: RecipeView;
@@ -40,6 +41,7 @@ export function RecipePage({
   onCook: () => void;
   onEdit: () => void;
   onToggleFavorite: () => void;
+  onToggleOccasional: () => void;
   onPlan: (date: string, slot: Slot) => Promise<void>;
 }) {
   const [ready, setReady] = useState<Set<number>>(new Set());
@@ -130,9 +132,21 @@ export function RecipePage({
           </p>
         )}
 
-        <button type="button" onClick={() => setPlanning(true)} className="bouton-clair">
-          <CalendarPlus className="size-5" /> Semaine
-        </button>
+        <div className="flex gap-2.5">
+          <button type="button" onClick={() => setPlanning(true)} className="bouton-clair">
+            <CalendarPlus className="size-5" /> Semaine
+          </button>
+          {!onKeep && (
+            <button
+              type="button"
+              onClick={onToggleOccasional}
+              aria-pressed={view.isOccasional}
+              className={cn("bouton-clair", view.isOccasional && "!bg-encre !text-white")}
+            >
+              <PartyPopper className="size-5" /> Occasions
+            </button>
+          )}
+        </div>
 
         {view.ingredients.length > 0 && (
           <>

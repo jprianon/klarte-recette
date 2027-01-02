@@ -56,6 +56,7 @@ async function ready(): Promise<Pool> {
          alter table recipes add column if not exists carbs_g int;
          alter table recipes add column if not exists protein_g int;
          alter table recipes add column if not exists fat_g int;
+         alter table recipes add column if not exists is_occasional boolean not null default false;
          create table if not exists recipe_images (
            recipe_id    uuid primary key references recipes(id) on delete cascade,
            content_type text not null,
@@ -361,6 +362,11 @@ export async function dbUpdateRecipe(id: string, draft: RecipeDraft): Promise<Re
 export async function dbToggleFavorite(id: string, next: boolean): Promise<void> {
   const p = await ready();
   await p.query("update recipes set is_favorite = $1, updated_at = now() where id = $2", [next, id]);
+}
+
+export async function dbSetOccasional(id: string, next: boolean): Promise<void> {
+  const p = await ready();
+  await p.query("update recipes set is_occasional = $1, updated_at = now() where id = $2", [next, id]);
 }
 
 export async function dbDeleteRecipe(id: string): Promise<void> {

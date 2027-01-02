@@ -4,8 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useSearchParams } from "next/navigation";
 
 export type Tab = "recettes" | "semaine";
-export type Screen = "cuisine" | "modifier" | "ajouter" | "idees" | "rappels";
-const SCREENS: Screen[] = ["cuisine", "modifier", "ajouter", "idees", "rappels"];
+export type Screen = "cuisine" | "modifier" | "ajouter" | "idees" | "rappels" | "occasions";
+const SCREENS: Screen[] = ["cuisine", "modifier", "ajouter", "idees", "rappels", "occasions"];
 
 export interface Route {
   tab: Tab;

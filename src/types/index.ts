@@ -31,6 +31,8 @@ export interface Recipe {
   tags: string[];
   rating: number;
   is_favorite: boolean;
+  /** Rangée dans « Occasions » : absente de l'accueil et des idées de repas. */
+  is_occasional: boolean;
   raw_note: string | null;
   source: RecipeSource;
   image_url: string | null;

@@ -16,6 +16,7 @@ import {
   draftToView,
   fetchRecipes,
   recipeToView,
+  setOccasional,
   toggleFavorite,
   updateRecipe,
   type RecipeView,
@@ -25,6 +26,7 @@ import { Page } from "./common";
 import { CookPage } from "./cook-page";
 import { EditPage } from "./recipe-form";
 import { IdeasPage } from "./ideas-page";
+import { OccasionsPage } from "./occasions-page";
 import { RecipeList } from "./recipe-list";
 import { RecipePage } from "./recipe-page";
 import { RemindersPage } from "./reminders-page";
@@ -119,6 +121,18 @@ export function RecipesApp() {
     }
   }
 
+  /** Range une recette dans « Occasions », ou la remet sur l'accueil. */
+  async function moveRecipe(id: string, next: boolean, quiet = false) {
+    patch(id, { isOccasional: next });
+    try {
+      await setOccasional(id, next);
+      if (!quiet) toast(next ? "Rangée dans Occasions." : "Remise sur l'accueil.");
+    } catch {
+      patch(id, { isOccasional: !next });
+      toast.error("La recette n'a pas pu être rangée.");
+    }
+  }
+
   /** Met une recette healthy dans le carnet, une seule fois, et renvoie son identifiant. */
   async function keep(healthy: RecipeDraft): Promise<string> {
     const own = recipes.find((r) => norm(r.title) === norm(healthy.title));
@@ -161,6 +175,17 @@ export function RecipesApp() {
     );
   } else if (route.screen === "rappels") {
     screen = <RemindersPage push={push} onBack={back} />;
+  } else if (route.screen === "occasions") {
+    screen = (
+      <OccasionsPage
+        recipes={recipes}
+        loading={loading}
+        onBack={back}
+        onOpen={(id) => go({ recipe: id })}
+        onDelete={async (id) => void (await removeRecipe(id))}
+        onOccasional={(id, next, quiet) => void moveRecipe(id, next, quiet)}
+      />
+    );
   } else if (route.screen === "idees") {
     const day = route.day ?? ymd(addDays(new Date(), 1));
     screen = (
@@ -267,6 +292,7 @@ export function RecipesApp() {
                 toast.error("Le favori n'a pas pu être enregistré.");
               });
             }}
+            onToggleOccasional={() => void moveRecipe(id, !view.isOccasional)}
             onPlan={async (date, slot) => {
               try {
                 // La semaine a besoin d'une vraie fiche : une recette proposée est gardée au passage.
@@ -302,6 +328,8 @@ export function RecipesApp() {
           onOpen={(id) => go({ recipe: id })}
           onAdd={() => go({ screen: "ajouter" })}
           onDelete={async (id) => void (await removeRecipe(id))}
+          onOccasional={(id, next) => void moveRecipe(id, next)}
+          onOccasions={() => go({ screen: "occasions" })}
         />
       );
   }
