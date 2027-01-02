@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Heart, Plus, Search, X } from "lucide-react";
+import { ChevronRight, Heart, Plus, Search, X } from "lucide-react";
 
 import { norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
@@ -9,8 +9,8 @@ import { draftToView, type RecipeView } from "@/features/recipes/service";
 import { HEALTHY } from "@/features/healthy/catalogue";
 import { healthyDraft, healthyId } from "@/features/healthy/healthy";
 import { HealthyToday } from "./healthy-today";
-import { DeleteSheet, Page, recipeFacts, Segments, Visual } from "./common";
-import { useLongPress } from "./use-long-press";
+import { Page, Segments, Visual } from "./common";
+import { RecipeGrid } from "./recipe-grid";
 
 type Filter = "tout" | "proteines" | "glucides" | "rapide" | "avance";
 const FILTERS: { id: Filter; name: string }[] = [
@@ -67,6 +67,8 @@ export function RecipeList({
   onOpen,
   onAdd,
   onDelete,
+  onOccasional,
+  onOccasions,
 }: {
   recipes: RecipeView[];
   loading: boolean;
@@ -74,19 +76,21 @@ export function RecipeList({
   onOpen: (id: string) => void;
   onAdd: () => void;
   onDelete: (id: string) => Promise<void>;
+  onOccasional: (id: string, next: boolean) => void;
+  /** Ouvre l'écran « Occasions ». */
+  onOccasions: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("tout");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [group, setGroup] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const press = useLongPress(setDeleting);
-  const target = recipes.find((r) => r.id === deleting);
+  // L'accueil et ses filtres ignorent « Occasions » ; la recherche, elle, trouve tout.
+  const everyday = useMemo(() => recipes.filter((r) => !r.isOccasional), [recipes]);
 
   // Rangements proposés pendant la recherche : favoris, catégories puis tags.
   const groups = useMemo(() => {
     const names = new Map<string, { name: string; count: number }>();
-    for (const r of recipes) {
+    for (const r of everyday) {
       for (const g of new Set([r.categoryName, ...r.tags].filter(Boolean).map((t) => t!.trim()))) {
         const k = norm(g);
         const cur = names.get(k);
@@ -98,7 +102,7 @@ export function RecipeList({
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr"))
       .slice(0, 24)
       .map((g) => g.name);
-  }, [recipes]);
+  }, [everyday]);
 
   const shown = useMemo(() => {
     const inGroup = (r: RecipeView) =>
@@ -106,14 +110,14 @@ export function RecipeList({
       (group === "Favoris"
         ? r.isFavorite
         : [r.categoryName, ...r.tags].some((t) => t && norm(t) === norm(group)));
-    return recipes
+    return (query.trim() ? recipes : everyday)
       .filter((r) => passes(r, filter) && inGroup(r) && (!query.trim() || matches(r, query)))
       .sort((a, b) =>
         filter === "glucides"
           ? (carbs(b) ?? 0) - (carbs(a) ?? 0)
           : Number(b.isFavorite) - Number(a.isFavorite),
       );
-  }, [recipes, filter, query, group]);
+  }, [recipes, everyday, filter, query, group]);
 
   // Onglet Glucides : complété par les recettes de l'appli pas encore dans le carnet.
   const ideas = useMemo(() => {
@@ -174,7 +178,22 @@ export function RecipeList({
       {home && !loading && (
         <>
           <HealthyToday recipes={recipes} onOpen={onOpen} />
-          <h2 className="sous-titre px-1 pt-1">Tes recettes</h2>
+          <div className="flex items-center justify-between gap-3 pl-1 pt-1">
+            <h2 className="sous-titre">Tes recettes</h2>
+            {recipes.length > 0 && (
+              <button
+                type="button"
+                onClick={onOccasions}
+                className="flex h-11 items-center gap-1.5 rounded-[14px] bg-white pl-4 pr-2.5 text-[15px] font-bold"
+              >
+                Occasions
+                {recipes.length > everyday.length && (
+                  <span className="text-gris">{recipes.length - everyday.length}</span>
+                )}
+                <ChevronRight className="size-5 text-gris" strokeWidth={2.5} />
+              </button>
+            )}
+          </div>
         </>
       )}
 
@@ -230,32 +249,15 @@ export function RecipeList({
             )}
           </div>
         ) : shown.length === 0 ? (
-          <p className="px-1 py-6 text-gris">{query.trim() || group ? EMPTY.tout : EMPTY[filter]}</p>
+          <p className="px-1 py-6 text-gris">{home ? "Toutes tes recettes sont dans Occasions." : query.trim() || group ? EMPTY.tout : EMPTY[filter]}</p>
         ) : (
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-4">
-            {shown.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  {...press(r.id!, () => onOpen(r.id!))}
-                  className="relative select-none [-webkit-touch-callout:none] flex h-full w-full flex-col overflow-hidden rounded-[22px] bg-white text-left transition-transform active:scale-[.98]"
-                >
-                  <Visual recipe={r} width={480} className="aspect-[173/124] w-full" />
-                  {r.isFavorite && (
-                    <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-white">
-                      <Heart className="size-4 fill-piste text-piste" aria-label="Favori" />
-                    </span>
-                  )}
-                  <span className="flex flex-col gap-0.5 px-3 pb-3 pt-2.5">
-                    <span className="line-clamp-2 text-[15px] font-bold leading-[19px] [overflow-wrap:anywhere]">{r.title}</span>
-                    <span className="text-[13px] leading-[17px] text-gris">
-                      {filter === "glucides" ? `${carbs(r)} g de glucides` : recipeFacts(r)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <RecipeGrid
+            recipes={shown}
+            facts={filter === "glucides" ? (r) => `${carbs(r)} g de glucides` : undefined}
+            onOpen={onOpen}
+            onDelete={onDelete}
+            onOccasional={onOccasional}
+          />
         ))}
 
       {!suggest && !loading && ideas.length > 0 && (
@@ -279,17 +281,6 @@ export function RecipeList({
             ))}
           </ul>
         </>
-      )}
-
-      {target && (
-        <DeleteSheet
-          title={target.title}
-          onClose={() => setDeleting(null)}
-          onDelete={async () => {
-            await onDelete(target.id!);
-            setDeleting(null);
-          }}
-        />
       )}
     </Page>
   );

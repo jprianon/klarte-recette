@@ -50,7 +50,7 @@ function shuffle(title: string, seed: string): number {
 
 /**
  * Toutes les idées d'un repas, de la meilleure à la moins bonne : ses recettes
- * (favoris et protéines devant), puis les plats simples. `avoid` : déjà prévus ces jours-ci.
+ * (favoris et protéines devant, sans celles rangées dans « Occasions »), puis les plats simples. `avoid` : déjà prévus ces jours-ci.
  */
 export function ideasFor(slot: Slot, date: string, recipes: RecipeView[], avoid: Set<string>): Idea[] {
   const score = (r: RecipeView) => {
@@ -59,7 +59,7 @@ export function ideasFor(slot: Slot, date: string, recipes: RecipeView[], avoid:
     return (r.isFavorite ? 0.35 : 0) + (protein >= 20 ? 0.35 : 0) + (quick ? 0.25 : 0) + shuffle(r.title, date + slot);
   };
   const own: Idea[] = recipes
-    .filter((r) => fits(r, slot) && !avoid.has(norm(r.title)))
+    .filter((r) => !r.isOccasional && fits(r, slot) && !avoid.has(norm(r.title)))
     .sort((a, b) => score(b) - score(a))
     .map((recipe) => ({ kind: "recipe", recipe }));
   const simple: Idea[] = STARTERS.filter((s) => s.slots.includes(slot) && !avoid.has(norm(s.title)))

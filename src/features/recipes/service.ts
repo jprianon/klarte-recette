@@ -29,6 +29,8 @@ export interface RecipeView {
   fatG: number | null;
   rating: number;
   isFavorite: boolean;
+  /** Rangée dans « Occasions » : absente de l'accueil et des idées de repas. */
+  isOccasional: boolean;
   hasImage: boolean;
 }
 
@@ -60,6 +62,7 @@ export function recipeToView(r: Recipe & { has_image?: boolean }): RecipeView {
     fatG: r.fat_g,
     rating: r.rating,
     isFavorite: r.is_favorite,
+    isOccasional: Boolean(r.is_occasional),
   };
 }
 
@@ -84,6 +87,7 @@ export function draftToView(d: RecipeDraft): RecipeView {
     fatG: d.fatG,
     rating: 0,
     isFavorite: false,
+    isOccasional: false,
     hasImage: false,
   };
 }
@@ -286,6 +290,15 @@ export async function toggleFavorite(id: string, next: boolean): Promise<void> {
     method: "PATCH",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ is_favorite: next }),
+  });
+  if (!res.ok) throw new Error("update_failed");
+}
+
+export async function setOccasional(id: string, next: boolean): Promise<void> {
+  const res = await fetch(`/api/recipes/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ is_occasional: next }),
   });
   if (!res.ok) throw new Error("update_failed");
 }
