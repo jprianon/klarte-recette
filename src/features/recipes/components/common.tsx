@@ -159,18 +159,21 @@ export function Segments<T extends string>({
   value,
   onChange,
   label,
+  wrap = false,
 }: {
   options: { id: T; name: string }[];
   value: T;
   onChange: (id: T) => void;
   label: string;
+  /** Trop d'options pour une ligne de téléphone : elles passent sur deux. */
+  wrap?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="grid flex-none gap-1 rounded-[14px] bg-vide p-1"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(min-content, 1fr))` }}
+      className={cn("flex-none gap-1 rounded-[14px] bg-vide p-1", wrap ? "flex flex-wrap" : "grid")}
+      style={wrap ? undefined : { gridTemplateColumns: `repeat(${options.length}, minmax(min-content, 1fr))` }}
     >
       {options.map((o) => (
         <button
@@ -179,7 +182,8 @@ export function Segments<T extends string>({
           aria-pressed={o.id === value}
           onClick={() => onChange(o.id)}
           className={cn(
-            "h-11 whitespace-nowrap rounded-[11px] px-0.5 text-[13px] font-bold transition-colors",
+            "h-11 whitespace-nowrap rounded-[11px] text-[13px] font-bold transition-colors",
+            wrap ? "min-w-[22%] flex-1 px-2" : "px-0.5",
             o.id === value ? "bg-encre text-white" : "text-[#40444B]",
           )}
         >

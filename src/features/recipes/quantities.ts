@@ -280,3 +280,11 @@ export function ingredientsByStep(steps: string[], ingredients: RecipeIngredient
     return found;
   });
 }
+
+/** Plat au poulet : dans le nom ou les ingrédients, un bouillon ou des épices ne comptent pas. */
+export function isChicken(name: string, items: string[]): boolean {
+  return [name, ...items].some((t) => {
+    const s = norm(t);
+    return /\bpoulets?\b/.test(s) && !/bouillon|\bfonds? de|epices? (a|pour)/.test(s);
+  });
+}

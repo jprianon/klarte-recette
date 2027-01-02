@@ -26,8 +26,7 @@ import { Page } from "./common";
 import { CookPage } from "./cook-page";
 import { EditPage } from "./recipe-form";
 import { IdeasPage } from "./ideas-page";
-import { OccasionsPage } from "./occasions-page";
-import { RecipeList } from "./recipe-list";
+import { RecipeList, type Filter } from "./recipe-list";
 import { RecipePage } from "./recipe-page";
 import { RemindersPage } from "./reminders-page";
 import { cancelPushTimer, pushTimer, usePush } from "./use-push";
@@ -55,6 +54,8 @@ export function RecipesApp() {
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [week, setWeek] = useState(0);
+  // Gardé ici pour retrouver le même filtre en revenant d'une recette.
+  const [filter, setFilter] = useState<Filter>("tout");
   const [servings, setServings] = useState<Record<string, number>>({});
   const [steps, setSteps] = useState<Record<string, number>>({});
   const [images, setImages] = useState<Record<string, number>>({});
@@ -175,17 +176,6 @@ export function RecipesApp() {
     );
   } else if (route.screen === "rappels") {
     screen = <RemindersPage push={push} onBack={back} />;
-  } else if (route.screen === "occasions") {
-    screen = (
-      <OccasionsPage
-        recipes={recipes}
-        loading={loading}
-        onBack={back}
-        onOpen={(id) => go({ recipe: id })}
-        onDelete={async (id) => void (await removeRecipe(id))}
-        onOccasional={(id, next, quiet) => void moveRecipe(id, next, quiet)}
-      />
-    );
   } else if (route.screen === "idees") {
     const day = route.day ?? ymd(addDays(new Date(), 1));
     screen = (
@@ -328,8 +318,9 @@ export function RecipesApp() {
           onOpen={(id) => go({ recipe: id })}
           onAdd={() => go({ screen: "ajouter" })}
           onDelete={async (id) => void (await removeRecipe(id))}
-          onOccasional={(id, next) => void moveRecipe(id, next)}
-          onOccasions={() => go({ screen: "occasions" })}
+          onOccasional={(id, next, quiet) => void moveRecipe(id, next, quiet)}
+          filter={filter}
+          onFilter={setFilter}
         />
       );
   }

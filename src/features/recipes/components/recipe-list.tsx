@@ -1,24 +1,27 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Heart, Plus, Search, X } from "lucide-react";
+import { Heart, Plus, Search, X } from "lucide-react";
 
-import { norm } from "@/features/recipes/quantities";
+import { isChicken, norm } from "@/features/recipes/quantities";
 import { perServing } from "@/features/recipes/kitchen";
 import { draftToView, type RecipeView } from "@/features/recipes/service";
 import { HEALTHY } from "@/features/healthy/catalogue";
 import { healthyDraft, healthyId } from "@/features/healthy/healthy";
 import { HealthyToday } from "./healthy-today";
 import { Page, Segments, Visual } from "./common";
+import { OccasionsSheet } from "./occasions-sheet";
 import { RecipeGrid } from "./recipe-grid";
 
-type Filter = "tout" | "proteines" | "glucides" | "rapide" | "avance";
+export type Filter = "tout" | "proteines" | "glucides" | "poulet" | "rapide" | "avance" | "occasions";
 const FILTERS: { id: Filter; name: string }[] = [
   { id: "tout", name: "Tout" },
   { id: "proteines", name: "Protéines" },
   { id: "glucides", name: "Glucides" },
+  { id: "poulet", name: "Poulet" },
   { id: "rapide", name: "15 min" },
   { id: "avance", name: "À l'avance" },
+  { id: "occasions", name: "Occasions" },
 ];
 export const PROTEIN_MIN = 20;
 export const CARBS_MIN = 50;
@@ -31,6 +34,10 @@ function passes(r: RecipeView, f: Filter): boolean {
     return r.servings != null && (perServing(r.proteinG, r.servings) ?? 0) >= PROTEIN_MIN;
   }
   if (f === "glucides") return (carbs(r) ?? 0) >= CARBS_MIN;
+  if (f === "poulet") {
+    return isChicken([r.title, r.categoryName, ...r.tags].join(" "), r.ingredients.map((i) => i.item));
+  }
+  if (f === "occasions") return r.isOccasional;
   if (f === "rapide") return r.totalMinutes != null && r.totalMinutes > 0 && r.totalMinutes <= 15;
   if (f === "avance") {
     return (
@@ -46,6 +53,8 @@ const EMPTY: Record<Filter, string> = {
   tout: "Aucune recette trouvée.",
   proteines: `Aucune recette à ${PROTEIN_MIN} g de protéines par personne. Vérifie les portions et les protéines dans « Modifier ».`,
   glucides: `Aucune recette à ${CARBS_MIN} g de glucides par personne. Vérifie les portions et les glucides dans « Modifier ».`,
+  poulet: "Aucune recette au poulet.",
+  occasions: "Aucune recette rangée ici pour l'instant.",
   rapide: "Aucune recette de 15 minutes ou moins.",
   avance: "Aucune recette à préparer à l'avance.",
 };
@@ -68,7 +77,8 @@ export function RecipeList({
   onAdd,
   onDelete,
   onOccasional,
-  onOccasions,
+  filter,
+  onFilter,
 }: {
   recipes: RecipeView[];
   loading: boolean;
@@ -76,15 +86,15 @@ export function RecipeList({
   onOpen: (id: string) => void;
   onAdd: () => void;
   onDelete: (id: string) => Promise<void>;
-  onOccasional: (id: string, next: boolean) => void;
-  /** Ouvre l'écran « Occasions ». */
-  onOccasions: () => void;
+  onOccasional: (id: string, next: boolean, quiet?: boolean) => void;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("tout");
+  const [sorting, setSorting] = useState(false);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [group, setGroup] = useState<string | null>(null);
-  // L'accueil et ses filtres ignorent « Occasions » ; la recherche, elle, trouve tout.
+  // « Occasions » n'apparaît que sous son filtre ; la recherche, elle, trouve tout.
   const everyday = useMemo(() => recipes.filter((r) => !r.isOccasional), [recipes]);
 
   // Rangements proposés pendant la recherche : favoris, catégories puis tags.
@@ -110,7 +120,7 @@ export function RecipeList({
       (group === "Favoris"
         ? r.isFavorite
         : [r.categoryName, ...r.tags].some((t) => t && norm(t) === norm(group)));
-    return (query.trim() ? recipes : everyday)
+    return (query.trim() || filter === "occasions" ? recipes : everyday)
       .filter((r) => passes(r, filter) && inGroup(r) && (!query.trim() || matches(r, query)))
       .sort((a, b) =>
         filter === "glucides"
@@ -178,22 +188,7 @@ export function RecipeList({
       {home && !loading && (
         <>
           <HealthyToday recipes={recipes} onOpen={onOpen} />
-          <div className="flex items-center justify-between gap-3 pl-1 pt-1">
-            <h2 className="sous-titre">Tes recettes</h2>
-            {recipes.length > 0 && (
-              <button
-                type="button"
-                onClick={onOccasions}
-                className="flex h-11 items-center gap-1.5 rounded-[14px] bg-white pl-4 pr-2.5 text-[15px] font-bold"
-              >
-                Occasions
-                {recipes.length > everyday.length && (
-                  <span className="text-gris">{recipes.length - everyday.length}</span>
-                )}
-                <ChevronRight className="size-5 text-gris" strokeWidth={2.5} />
-              </button>
-            )}
-          </div>
+          <h2 className="sous-titre px-1 pt-1">Tes recettes</h2>
         </>
       )}
 
@@ -215,7 +210,13 @@ export function RecipeList({
           ))}
         </div>
       ) : (
-        <Segments label="Filtrer" options={FILTERS} value={filter} onChange={setFilter} />
+        <Segments label="Filtrer" wrap options={FILTERS} value={filter} onChange={onFilter} />
+      )}
+
+      {filter === "occasions" && !suggest && recipes.length > 0 && (
+        <button type="button" onClick={() => setSorting(true)} className="bouton-clair">
+          Choisir les recettes
+        </button>
       )}
 
       {group && !suggest && (
@@ -281,6 +282,10 @@ export function RecipeList({
             ))}
           </ul>
         </>
+      )}
+
+      {sorting && (
+        <OccasionsSheet recipes={recipes} onClose={() => setSorting(false)} onOccasional={onOccasional} />
       )}
     </Page>
   );

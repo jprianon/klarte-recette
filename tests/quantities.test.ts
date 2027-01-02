@@ -61,3 +61,11 @@ test("ingrédients par étape", () => {
   const ings = ["1 oignon", "2 gousses d'ail", "2 blancs de poulet", "400 ml lait de coco", "300 g riz basmati"].map(q.parseIngredientLine);
   assert.deepEqual(q.ingredientsByStep(["Faire revenir l'oignon et l'ail.", "Ajouter le poulet.", "Verser le lait de coco sur le poulet.", "Servir avec le riz."], ings), [[0, 1], [2], [3], [4]]);
 });
+
+test("plat au poulet, pas au bouillon de poulet", () => {
+  assert.equal(q.isChicken("Poulet yassa Plats", []), true);
+  assert.equal(q.isChicken("Curry express", ["blancs de poulet"]), true);
+  assert.equal(q.isChicken("Risotto", ["cube de bouillon de poulet"]), false);
+  assert.equal(q.isChicken("Risotto", ["épices à poulet", "riz"]), false);
+  assert.equal(q.isChicken("Daube chouchou", ["chouchou"]), false);
+});

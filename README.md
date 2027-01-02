@@ -2,9 +2,9 @@
 
 Nos recettes et la semaine. PWA partagée à deux, sur `vie.klarte.re`.
 
-- **Recettes** : grandes cartes (photo, sinon plat dessiné), filtres Protéines / Glucides (50 g par personne ou plus) / 15 min / À l'avance, recherche par plat, ingrédient, catégorie ou tag.
+- **Recettes** : grandes cartes (photo, sinon plat dessiné), filtres Protéines / Glucides (50 g par personne ou plus) / Poulet / 15 min / À l'avance / Occasions, recherche par plat, ingrédient, catégorie ou tag.
 - **Healthy aujourd'hui** : trois recettes par jour (petit-déj, midi, soir) en haut de la liste, à cuisiner directement, à garder ou à mettre dans la semaine.
-- **Occasions** : recettes rangées à part (apéro, fêtes), absentes de l'accueil, des filtres et des idées de repas ; la recherche les trouve. Rangement par appui long, depuis la fiche ou depuis l'écran Occasions.
+- **Occasions** : recettes rangées à part (apéro, fêtes), visibles sous leur filtre et par la recherche, absentes de l'accueil, des autres filtres et des idées de repas. Rangement par appui long, depuis la fiche ou depuis le filtre.
 - **Fiche** : ingrédients dessinés, quantités selon le nombre de personnes, étapes avec le matériel et la température convertie pour le petit four (chaleur tournante, 220 °C max).
 - **Cuisiner** : une étape à la fois, avec ses quantités et ses minuteurs.
 - **Semaine** : repas du midi et du soir.
